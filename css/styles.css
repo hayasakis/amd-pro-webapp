@@ -1348,3 +1348,125 @@ pre code {
   justify-content: space-between;
   gap: 0.5rem;
 }
+
+/* Starter Kit Banner & Verifier AI Grading Action Box */
+.starter-kit-bar {
+  margin-top: 0.95rem;
+  padding: 0.85rem 1rem;
+  background: linear-gradient(135deg, #f0f9ff 0%, #eef2ff 100%);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.starter-kit-info {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+
+.starter-kit-info strong {
+  display: block;
+  color: var(--brand-ink);
+  font-size: 0.9rem;
+  margin-bottom: 0.15rem;
+}
+
+.btn-group-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.btn-verifier {
+  background: #4f46e5;
+  color: #ffffff;
+  border-color: #4338ca;
+}
+
+.btn-verifier:hover {
+  background: #4338ca;
+}
+
+.btn-teal {
+  background: var(--teal);
+  color: #ffffff;
+  border-color: #0f766e;
+}
+
+.btn-teal:hover {
+  background: #115e59;
+}
+
+.verifier-box {
+  margin-top: 0.85rem;
+  padding: 0.85rem 1rem;
+  background: #f5f3ff;
+  border: 1px solid #c4b5fd;
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.verifier-box-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #4c1d95;
+  margin: 0 0 0.25rem;
+}
+
+.verifier-box-desc {
+  font-size: 0.8rem;
+  color: #5b21b6;
+  margin: 0 0 0.65rem;
+}
+
+.prompt-preview-area {
+  width: 100%;
+  min-height: 170px;
+  margin-top: 0.65rem;
+  padding: 0.65rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+/* Toast Notification (390px safe) */
+.amd-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.1rem;
+  transform: translate(-50%, 16px);
+  max-width: calc(100vw - 1.5rem);
+  width: max-content;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
+  font-weight: 700;
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  text-align: center;
+}
+
+.amd-toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

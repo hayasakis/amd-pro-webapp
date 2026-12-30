@@ -26,11 +26,13 @@
     pracSubTab: "cases", // "cases" | "handson"
     caseTexts: { case1: "", case2: "" },
     caseReveal: { case1: false, case2: false },
+    casePromptPreview: { case1: false, case2: false },
     caseRubricScores: {}, // { c1_r1: 0, ... }
 
     activeDeliverableId: "prac_agents",
     pracTexts: {}, // { prac_agents: "...", ... }
     pracRefReveal: {}, // { prac_agents: false, ... }
+    pracPromptPreview: false,
     pracChecklist: {}, // { p_c1: true, ... }
     criticalDefects: {} // { crit_1: false, ... }
   };
@@ -681,17 +683,24 @@
       '<div class="flex-between">' +
       "<div>" +
       '<h2 class="section-title">ケーススタディ記述式（全2問 ／ 各15点 ＝ 30点満点）</h2>' +
-      '<p class="section-desc">解答を記述したあと、模範解答と照合して採点ルーブリックで自己採点を行ってください。</p>' +
+      '<p class="section-desc">解答を記述したあと、模範解答との照合または「AI採点プロンプト」で別セッションVerifierに客観採点させられます。</p>' +
       "</div>" +
+      '<div class="btn-group-wrap">' +
+      '<button type="button" class="btn btn-verifier" style="font-size:0.8rem; padding:0.42rem 0.8rem;" data-copy-case-prompt="all">🤖 2問まとめてAI採点プロンプトをコピー</button>' +
       '<span class="badge badge-p3" style="font-size:0.85rem; padding:0.3rem 0.75rem;">現在 ' +
       s.caseTotal +
       " / 30 点</span>" +
+      "</div>" +
       "</div>" +
       "</div>";
 
     cases.forEach(function (c) {
       var userText = state.caseTexts[c.id] || "";
       var isRevealed = !!state.caseReveal[c.id];
+      var showPrompt = !!(state.casePromptPreview && state.casePromptPreview[c.id]);
+      var promptPreviewText = showPrompt
+        ? window.AMD_PRO.toolkit.buildCaseGradingPrompt(c.id, state)
+        : "";
       var caseEarned = c.rubric.reduce(function (acc, r) {
         return acc + Number(state.caseRubricScores[r.id] || 0);
       }, 0);
@@ -793,12 +802,29 @@
         escapeHtml(userText) +
         "</textarea>" +
         "</div>" +
-        '<div style="margin-top:0.75rem;">' +
-        '<button type="button" class="btn btn-secondary" data-toggle-case-reveal="' +
+        '<div class="verifier-box">' +
+        '<div class="verifier-box-title">🤖 独立Verifier AI採点（Claude / ChatGPT / CLI 貼り付け用）</div>' +
+        '<p class="verifier-box-desc">あなたの入力解答と本問の厳格採点ルーブリック・減点基準をセットにしたプロンプトを生成します。別セッションのAIに貼り付けて客観採点させましょう。</p>' +
+        '<div class="btn-group-wrap">' +
+        '<button type="button" class="btn btn-verifier" style="font-size:0.82rem; padding:0.45rem 0.85rem;" data-copy-case-prompt="' +
+        c.id +
+        '">📋 AI採点用プロンプトをコピー</button>' +
+        '<button type="button" class="btn btn-secondary" style="font-size:0.8rem; padding:0.42rem 0.75rem;" data-toggle-case-prompt="' +
         c.id +
         '">' +
-        (isRevealed ? "▲ 模範解答を隠す" : "▼ 模範解答を表示して照合する") +
+        (showPrompt ? "▲ プロンプトプレビューを閉じる" : "👁️ プロンプトを確認") +
         "</button>" +
+        '<button type="button" class="btn btn-secondary" style="font-size:0.8rem; padding:0.42rem 0.75rem;" data-toggle-case-reveal="' +
+        c.id +
+        '">' +
+        (isRevealed ? "▲ 模範解答を隠す" : "▼ 模範解答を表示して照合") +
+        "</button>" +
+        "</div>" +
+        (showPrompt
+          ? '<textarea class="prompt-preview-area" readonly aria-label="AI採点用プロンプトプレビュー">' +
+            escapeHtml(promptPreviewText) +
+            "</textarea>"
+          : "") +
         "</div>" +
         (isRevealed
           ? '<div class="explanation-panel" style="margin-top:0.75rem;">' +
@@ -845,6 +871,10 @@
 
     var currentText = state.pracTexts[activeDeliv.id] || "";
     var showRef = !!state.pracRefReveal[activeDeliv.id];
+    var showPracPrompt = !!state.pracPromptPreview;
+    var pracPromptText = showPracPrompt
+      ? window.AMD_PRO.toolkit.buildPracticalGradingPrompt(state)
+      : "";
 
     // Group checklist items by group title
     var groups = [];
@@ -940,9 +970,19 @@
       '<h2 class="section-title" style="margin-bottom:0.5rem;">' +
       escapeHtml(prac.title) +
       "</h2>" +
-      '<p style="font-size:0.89rem; margin:0 0 1rem; color:var(--text-secondary);">' +
+      '<p style="font-size:0.89rem; margin:0 0 0.8rem; color:var(--text-secondary);">' +
       escapeHtml(prac.scenario) +
       "</p>" +
+      '<div class="starter-kit-bar" style="margin-top:0; margin-bottom:0.95rem;">' +
+      '<div class="starter-kit-info">' +
+      "<strong>📦 リファレンス雛形一式（5ファイル）を手元に取得</strong>" +
+      "<span><code>AGENTS.md</code> / <code>SPEC-template.md</code> / <code>TASKS.md</code> / <code>HANDOFF.md</code> / <code>verify.sh</code> をダウンロードまたは一括コピーしてローカルエディタで設計することも可能です。</span>" +
+      "</div>" +
+      '<div class="btn-group-wrap">' +
+      '<button type="button" class="btn btn-teal" style="font-size:0.8rem; padding:0.42rem 0.8rem;" data-action="dl-starter-zip">📦 スターターキット (.zip) DL</button>' +
+      '<button type="button" class="btn btn-secondary" style="font-size:0.8rem; padding:0.42rem 0.8rem;" data-action="copy-starter-all">📋 全5ファイル一括コピー</button>' +
+      "</div>" +
+      "</div>" +
       '<div class="sub-tabs" style="margin-bottom:0.65rem;">' +
       delivTabsHtml +
       "</div>" +
@@ -977,6 +1017,21 @@
           escapeHtml(activeDeliv.reference) +
           "</code></pre></div>"
         : "") +
+      '<div class="verifier-box">' +
+      '<div class="verifier-box-title">🤖 独立Verifier AI採点（4ファイル一括監査プロンプト生成）</div>' +
+      '<p class="verifier-box-desc">第5回の「Generator-Verifier分離」を体験：作成した全4タブの設計内容・定量チェックリスト12項目・クリティカル欠陥3基準を束ねた監査プロンプトをコピーし、別セッションの Claude / ChatGPT / CLI に客観採点させられます。</p>' +
+      '<div class="btn-group-wrap">' +
+      '<button type="button" class="btn btn-verifier" style="font-size:0.83rem; padding:0.48rem 0.9rem;" data-action="copy-prac-prompt">📋 4ファイル一括・AI採点用プロンプトをコピー</button>' +
+      '<button type="button" class="btn btn-secondary" style="font-size:0.8rem; padding:0.42rem 0.75rem;" data-action="toggle-prac-prompt">' +
+      (showPracPrompt ? "▲ プロンプトプレビューを閉じる" : "👁️ プロンプトを確認") +
+      "</button>" +
+      "</div>" +
+      (showPracPrompt
+        ? '<textarea class="prompt-preview-area" readonly aria-label="実技AI採点プロンプトプレビュー">' +
+          escapeHtml(pracPromptText) +
+          "</textarea>"
+        : "") +
+      "</div>" +
       "</div>" +
       '<div class="card">' +
       '<h3 class="section-title" style="margin-bottom:0.35rem;">実技評価チェックリスト（30点満点）</h3>' +
@@ -1283,6 +1338,61 @@
         state.pracSubTab = pracTabBtn.getAttribute("data-prac-tab");
         saveState();
         renderPracticalView();
+        return;
+      }
+
+      // Starter Kit ZIP Download & Bulk Copy
+      if (target.closest("[data-action='dl-starter-zip']")) {
+        window.AMD_PRO.toolkit.downloadStarterKitZip();
+        return;
+      }
+
+      if (target.closest("[data-action='copy-starter-all']")) {
+        var bundle = window.AMD_PRO.toolkit.buildStarterKitBundleText();
+        window.AMD_PRO.toolkit.copyTextToClipboard(
+          bundle,
+          "✓ スターターキット全5ファイル（Markdown一式）をコピーしました"
+        );
+        return;
+      }
+
+      // Case AI Grading Prompt Copy & Preview
+      var copyCaseBtn = target.closest("[data-copy-case-prompt]");
+      if (copyCaseBtn) {
+        var targetCaseId = copyCaseBtn.getAttribute("data-copy-case-prompt");
+        var promptTxt = window.AMD_PRO.toolkit.buildCaseGradingPrompt(targetCaseId, state);
+        var labelMsg =
+          targetCaseId === "all"
+            ? "✓ ケース2問分のAI採点用プロンプトをコピーしました（Claude / ChatGPT / CLIに貼り付けて採点できます）"
+            : "✓ AI採点用プロンプトをコピーしました（別セッションのAIに貼り付けて採点できます）";
+        window.AMD_PRO.toolkit.copyTextToClipboard(promptTxt, labelMsg);
+        return;
+      }
+
+      var toggleCasePromptBtn = target.closest("[data-toggle-case-prompt]");
+      if (toggleCasePromptBtn) {
+        var pcid = toggleCasePromptBtn.getAttribute("data-toggle-case-prompt");
+        state.casePromptPreview = state.casePromptPreview || {};
+        state.casePromptPreview[pcid] = !state.casePromptPreview[pcid];
+        saveState();
+        renderCasesSection();
+        return;
+      }
+
+      // Practical AI Grading Prompt Copy & Preview
+      if (target.closest("[data-action='copy-prac-prompt']")) {
+        var pracPrompt = window.AMD_PRO.toolkit.buildPracticalGradingPrompt(state);
+        window.AMD_PRO.toolkit.copyTextToClipboard(
+          pracPrompt,
+          "✓ 実技4ファイル一括・AI採点プロンプトをコピーしました（別セッションVerifierに貼り付けて監査できます）"
+        );
+        return;
+      }
+
+      if (target.closest("[data-action='toggle-prac-prompt']")) {
+        state.pracPromptPreview = !state.pracPromptPreview;
+        saveState();
+        renderHandsOnSection();
         return;
       }
 
