@@ -1,5 +1,8 @@
 # AMD-Pro：自律型マルチエージェント開発 実践教材＆模擬検定Webアプリ
 
+- **公開Webアプリ（GitHub Pages）**: https://hayasakis.github.io/amd-pro-webapp/
+- **リポジトリ**: https://github.com/hayasakis/amd-pro-webapp
+
 「複数セッション・複数AIエージェント間でのコンテキスト共有、協業、目的設計、開発計画、自律ループ開発」を体系的に独習し、**100点満点の模擬検定**と**即導入可能なスターターキット（`.zip`）**で実務へ展開できるビルド不要の静的Webアプリケーションです。
 
 ---
