@@ -26,10 +26,162 @@ window.AMD_PRO = window.AMD_PRO || {};
   }
 
   /* ------------------------------------------------------------------------
-     1. Reference Starter Kit Files (Minimal 5 Core + Full 9 Autonomous Files)
+     1. Reference Starter Kit Files (README + Minimal Core + Full Autonomous)
      ------------------------------------------------------------------------ */
+  function buildStarterKitReadme(mode) {
+    var isFull = mode !== "minimal";
+    var lines = [
+      "# AMD-Pro スターターキット（" + (isFull ? "フルキット：全10ファイル" : "最小構成キット：全6ファイル") + "）",
+      "",
+      "複数セッション・複数AIエージェントでのコンテキスト共有・並列協業・自律ループ開発を、お使いのGitリポジトリに**3分で導入**するためのクイックスタートガイドです。",
+      "（macOS 標準 Bash 3.2 / BSD環境 および Linux Bash 4+ / GNU環境の双方で動作確認済み）",
+      "",
+      "---",
+      "",
+      "## 1. 3分クイックスタート（導入手順）",
+      "",
+      "### Step 1：リポジトリルートへの配置と権限付与（30秒）",
+      "解凍したファイル一式を対象のGitリポジトリ直下にコピーし、スクリプトに実行権限を付与します。",
+      "",
+      "```bash",
+      "# 対象リポジトリのルートで実行",
+      "chmod +x scripts/*.sh",
+      "",
+      "# オーケストレーターの一時ファイルを .gitignore に追加（推奨）",
+      "cat >> .gitignore <<'EOF'",
+      ".env.test.local",
+      "state/LAST_FEEDBACK_*.md",
+      "EOF",
+      "```",
+      "",
+      "### Step 2：`AGENTS.md` と `scripts/verify.sh` の初期合わせ込み（1分）",
+      "1. `AGENTS.md` のビルド・テストコマンドを自プロジェクトに合わせて調整します（120行以内を維持）。",
+      "2. `scripts/verify.sh` の `PROTECTED_PATTERN` に、絶対にAIに壊されたくないコア領域（例：`src/billing/` 等）を追加します。",
+      "3. 現在のテスト件数をベースライン確認し、単体で通ることを確かめます：",
+      "",
+      "```bash",
+      "BASELINE_TESTS=0 ./scripts/verify.sh",
+      "```",
+      "",
+      "### Step 3：仕様の固定とタスクDAG分解（1分）",
+      "1. `docs/specs/SPEC-template.md` をコピーして `docs/specs/SPEC-001-<feature>.md` を作成し、`Non-Goals` と機械判定可能な `Acceptance Criteria` を書いて**先にコミット（ロック）**します。",
+      "2. **Read-Only の調査・計画セッション**でコードベースを調査させ、`state/TASKS.md`（`T1`: 契約直列 → `T2/T3`: スコープ分離並列 → `T4`: 結合直列）を出力させて一度セッションを閉じます。",
+      ""
+    ];
+
+    if (isFull) {
+      lines = lines.concat([
+        "### Step 4：並列 Worktree または自律ループの起動（30秒）",
+        "- **単一タスクを自律ループ（Generator → 3層verify → 独立Verifier監査）で回す場合**：",
+        "  ```bash",
+        "  AGENT_CMD=\"claude -p\" ./scripts/run-loop.sh T2 docs/specs/SPEC-001.md '^src/domain/|^test/domain/'",
+        "  ```",
+        "- **複数タスクを Git Worktree（ポート・テストDB分離）で並列稼働させる場合**：",
+        "  ```bash",
+        "  # 1. scripts/parallel-worktree.sh 内の TASKS 配列を編集して Worktree 群を作成",
+        "  ./scripts/parallel-worktree.sh setup",
+        "  # 2. 各 Worktree ディレクトリでエージェント（または run-loop.sh）を並列実行",
+        "  # 3. スコープ違反検査＋verify.sh 通過を確認しながら安全統合＆クリーンアップ",
+        "  ./scripts/parallel-worktree.sh merge",
+        "  ./scripts/parallel-worktree.sh clean",
+        "  ```",
+        ""
+      ]);
+    } else {
+      lines = lines.concat([
+        "### Step 4：1セッション1タスク実装と引き継ぎ（30秒）",
+        "- 新規セッションを起動し、「`AGENTS.md`、`docs/specs/SPEC-001.md`、`state/TASKS.md` の `T1` を読んで実装し、`./scripts/verify.sh` を通せ」と指示します。",
+        "- コンテキスト使用率が60%を超えたら粘らず、`state/HANDOFF.md` に **Dead Ends（試して失敗した案と理由）** を記録して新セッションへ切り替えます。",
+        "（※Git Worktree並列やピンポン検知付き自動ループスクリプトも使う場合は Webアプリから『フルキット』を取得してください）",
+        ""
+      ]);
+    }
+
+    lines = lines.concat([
+      "---",
+      "",
+      "## 2. 収録ファイル一覧と役割マップ",
+      "",
+      "| パス | 層・役割 | 実装エージェントの編集可否 |",
+      "| :--- | :--- | :--- |",
+      "| `README.md` | 本クイックスタートガイド（導入後は削除または `docs/` 移動可） | 参照用 |",
+      "| `AGENTS.md` | **静的ルール層**：全セッション共通の不変憲法（120行以内厳守） | **READ-ONLY** |",
+      "| `docs/specs/SPEC-template.md` | **目的設計層（SSOT）**：Goal / Non-Goals / AC / 検証コマンド雛形 | **READ-ONLY（人間が確定）** |",
+      "| `state/TASKS.md` | **計画・DAG台帳層**：依存関係・直列/並列・許可Scope・単体DoD | オーケストレーターが更新 |",
+      "| `state/HANDOFF.md` | **揮発引き継ぎ層**：現在地・再現コマンド・**Dead Ends（再試行禁止）** | セッション終了時に更新 |",
+      "| `scripts/verify.sh` | **評価ハーネス層**：Gate 1(保護パス)・Gate 2(改ざん/件数減少)・Gate 3(品質) | **READ-ONLY (`0755`)** |"
+    ]);
+
+    if (isFull) {
+      lines = lines.concat([
+        "| `scripts/check-scope.sh` | **境界強制層**：Untracked新規ファイルも含め許可Scope外変更を遮断 | **READ-ONLY (`0755`)** |",
+        "| `scripts/parallel-worktree.sh` | **並列協業層**：Worktree分離＋ポート/テストDB名前空間分離＋安全マージ | **READ-ONLY (`0755`)** |",
+        "| `scripts/run-loop.sh` | **自律ループ＆安全制御層**：履歴遮断Verifier＋SHA-256ピンポン検知＋タイムアウト | **READ-ONLY (`0755`)** |",
+        "| `prompts/verifier-system.md` | **独立監査官層**：確証バイアスを排し `SPEC` と `git diff` のみを監査するプロンプト | **READ-ONLY** |"
+      ]);
+    }
+
+    lines = lines.concat([
+      "",
+      "---",
+      "",
+      "## 3. `AGENT_CMD` の主要AIコーディングCLI接続例",
+      "",
+      "`scripts/run-loop.sh` は環境変数 `AGENT_CMD` に第1引数としてプロンプト文字列を渡し、同時に `AGENT_ROLE`（`generator` または `verifier`）と `ITERATION`（周回数）を環境変数としてエクスポートします。",
+      "",
+      "### 単一CLIをダイレクトに指定する例",
+      "```bash",
+      "# Claude Code (非対話プリントモード)",
+      "AGENT_CMD=\"claude -p --dangerously-skip-permissions\" ./scripts/run-loop.sh T2 docs/specs/SPEC-001.md '^src/limiter/|^test/limiter/'",
+      "",
+      "# OpenAI Codex CLI",
+      "AGENT_CMD=\"codex exec --full-auto\" ./scripts/run-loop.sh T2 docs/specs/SPEC-001.md '^src/limiter/|^test/limiter/'",
+      "",
+      "# Gemini CLI",
+      "AGENT_CMD=\"gemini -y -p\" ./scripts/run-loop.sh T2 docs/specs/SPEC-001.md '^src/limiter/|^test/limiter/'",
+      "```",
+      "",
+      "### 【推奨】Generator（実装）と Verifier（独立監査）で権限・モデルを分けるアダプタ例",
+      "`scripts/agent-adapter.sh` を作成して `chmod +x` すると、Verifier を完全に Read-Only 権限または別モデル（異種モデルクロス監査）で安全に実行できます。",
+      "",
+      "```bash",
+      "#!/usr/bin/env bash",
+      "set -euo pipefail",
+      "PROMPT=\"$1\"",
+      "",
+      "if [[ \"${AGENT_ROLE:-generator}\" == \"verifier\" ]]; then",
+      "  # Verifier: ファイル編集ツールを無効化した Read-Only モード（または別モデルCLI）で客観監査",
+      "  claude -p --allowedTools \"Read,Grep,Glob\" \"$PROMPT\"",
+      "else",
+      "  # Generator: 実装・テスト実行を許可（コミットと保護パスは外側ハーネスが強制ガード）",
+      "  claude -p --allowedTools \"Read,Edit,Write,Bash,Grep,Glob\" \"$PROMPT\"",
+      "fi",
+      "```",
+      "実行：`AGENT_CMD=\"./scripts/agent-adapter.sh\" ./scripts/run-loop.sh T2 docs/specs/SPEC-001.md '^src/limiter/|^test/limiter/'`",
+      "",
+      "---",
+      "",
+      "## 4. `BLOCKED`（サーキットブレーカー作動時）の再開手順",
+      "",
+      "`run-loop.sh` が終了コード `2` で停止した場合、無理なリトライやテスト改ざんを防ぐ安全装置が正常に作動しています。",
+      "1. 自動生成された `state/ESCALATION.md`（停止理由・失敗サマリ・選択肢）と `state/HANDOFF.md` を開きます。",
+      "2. 仕様の矛盾・不足が原因であれば `docs/specs/SPEC-*.md` に決定事項を追記してコミットします。",
+      "3. `state/TASKS.md` の該当タスクを `BLOCKED` から `TODO` に戻し、再度 `run-loop.sh` を起動します。",
+      ""
+    ]);
+
+    return lines.join("\n");
+  }
+
   function getStarterKitFiles(mode) {
+    var readmeFile = {
+      path: "README.md",
+      executable: false,
+      content: buildStarterKitReadme(mode)
+    };
+
     var coreFiles = [
+      readmeFile,
       {
         path: "AGENTS.md",
         executable: false,
@@ -311,8 +463,8 @@ BASELINE_TESTS=0 ./scripts/verify.sh
       kitMode === "minimal" ? "amd-pro-minimal-kit.zip" : "amd-pro-full-kit.zip";
     var label =
       kitMode === "minimal"
-        ? "最小構成5ファイル (amd-pro-minimal-kit.zip)"
-        : "全スクリプト入りフルキット9種 (amd-pro-full-kit.zip)";
+        ? "最小構成キット＋導入README (amd-pro-minimal-kit.zip)"
+        : "フルキット全10ファイル＋導入README (amd-pro-full-kit.zip)";
 
     var blob = buildStarterKitZipBlob(kitMode);
     var url = URL.createObjectURL(blob);

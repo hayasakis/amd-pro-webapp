@@ -1169,13 +1169,13 @@
       "</p>" +
       '<div class="starter-kit-bar" style="margin-top:0; margin-bottom:0.95rem;">' +
       '<div class="starter-kit-info">' +
-      "<strong>📦 リファレンス雛形＆実践スクリプト一式を手元に取得</strong>" +
-      "<span>フルキット（全9種：基本5ファイル＋<code>check-scope.sh</code> / <code>parallel-worktree.sh</code> / <code>run-loop.sh</code> / <code>verifier-system.md</code>）または最小5種を選べます。</span>" +
+      "<strong>📦 リファレンス雛形＆実践スクリプト一式（3分導入 README.md 同梱）</strong>" +
+      "<span>フルキット（全10種：導入ガイド <code>README.md</code>＋基本5種＋<code>check-scope.sh</code> / <code>parallel-worktree.sh</code> / <code>run-loop.sh</code> / <code>verifier-system.md</code>）または最小構成を選べます。</span>" +
       "</div>" +
       '<div class="btn-group-wrap">' +
-      '<button type="button" class="btn btn-teal" style="font-size:0.79rem; padding:0.4rem 0.76rem;" data-action="dl-starter-full">📦 フルキット9種 (.zip)</button>' +
-      '<button type="button" class="btn btn-secondary" style="font-size:0.79rem; padding:0.4rem 0.72rem;" data-action="dl-starter-minimal">📦 最小5種 (.zip)</button>' +
-      '<button type="button" class="btn btn-secondary" style="font-size:0.79rem; padding:0.4rem 0.72rem;" data-action="copy-starter-all">📋 全9種コピー</button>' +
+      '<button type="button" class="btn btn-teal" style="font-size:0.79rem; padding:0.4rem 0.76rem;" data-action="dl-starter-full">📦 フルキット (.zip)</button>' +
+      '<button type="button" class="btn btn-secondary" style="font-size:0.79rem; padding:0.4rem 0.72rem;" data-action="dl-starter-minimal">📦 最小構成 (.zip)</button>' +
+      '<button type="button" class="btn btn-secondary" style="font-size:0.79rem; padding:0.4rem 0.72rem;" data-action="copy-starter-all">📋 全種コピー</button>' +
       "</div>" +
       "</div>" +
       '<div class="sub-tabs" style="margin-bottom:0.65rem;">' +
@@ -1582,7 +1582,7 @@
         var bundle = window.AMD_PRO.toolkit.buildStarterKitBundleText("full");
         window.AMD_PRO.toolkit.copyTextToClipboard(
           bundle,
-          "✓ フルキット全9ファイル（Markdown＋シェルスクリプト一式）をコピーしました"
+          "✓ フルキット全10ファイル（3分導入README＋Markdown＋スクリプト一式）をコピーしました"
         );
         return;
       }

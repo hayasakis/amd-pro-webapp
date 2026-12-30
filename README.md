@@ -7,9 +7,9 @@
 1. **カリキュラム編（全6回・SSOT構成インスペクタ・アンチパターン対比表）**
    - 全6回の学習目標・主要概念・ファイル断片・ハンズオン課題・失敗パターンと読了進捗トラッキング
    - リファレンスファイル構成（8ファイル）のインタラクティブ解説
-   - **スターターキットZIP選択ダウンロード＆一括コピー**：
-     - **フルキット（全9種：`amd-pro-full-kit.zip`）**：基本5種（`AGENTS.md`, `docs/specs/SPEC-template.md`, `state/TASKS.md`, `state/HANDOFF.md`, `scripts/verify.sh`）に加え、`scripts/check-scope.sh`、`scripts/parallel-worktree.sh`、`scripts/run-loop.sh`、`prompts/verifier-system.md` を実行権限（`0755`）付きで一括収録（macOS標準 Bash 3.2 / BSDコマンド群および Linux Bash 4+ / GNUコマンド群の双方で実動作E2E検証済み）。
-     - **最小構成キット（全5種：`amd-pro-minimal-kit.zip`）**：軽量導入向けのコア5ファイル構成。
+   - **スターターキットZIP選択ダウンロード＆一括コピー（3分導入ガイド `README.md` 同梱）**：
+     - **フルキット（全10種：`amd-pro-full-kit.zip`）**：解凍後3分で導入できるクイックスタート＆各CLI（Claude Code / Codex / Gemini CLI）接続レシピ付き `README.md`、基本5種（`AGENTS.md`, `docs/specs/SPEC-template.md`, `state/TASKS.md`, `state/HANDOFF.md`, `scripts/verify.sh`）、および応用4種（`scripts/check-scope.sh`, `scripts/parallel-worktree.sh`, `scripts/run-loop.sh`, `prompts/verifier-system.md`）を実行権限（`0755`）付きで一括収録。
+     - **最小構成キット（全6種：`amd-pro-minimal-kit.zip`）**：導入ガイド `README.md` ＋軽量導入向けのコア5ファイル構成。
 2. **選択式10問モード（40点満点）**
    - 1問ずつ表示／全10問一覧表示の切替、自動採点、全選択肢の正誤理由解説
 3. **ケース記述（30点）＆実技検定課題（30点＋足切りゲート）**
