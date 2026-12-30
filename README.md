@@ -96,12 +96,32 @@ python3 -m http.server 8765
 
 ---
 
+## もくもく会（`mokumoku.ipfde.com`）との正本（SSOT）同期運用
+
+本リポジトリ（`~/projects/amd-pro-webapp`）を **Single Source of Truth（唯一の正本）** とし、`mokumoku.ipfde.com`（`~/projects/mokumoku-guide/public/docs/amd-pro*`、`id: 208`）へは `scripts/sync-to-mokumoku.sh` で一方向同期します（Public → Private の一方向配信とすることで非公開情報の逆流を構造的に防ぎ、`mokumoku-guide` 本体の作業ツリーを汚さない一時 `git worktree` 上で正規の同期・279件テスト・プリレンダービルドまで自動実行します）。
+
+```bash
+# 1. 両リポジトリ間の差分（ドリフト）検査
+./scripts/sync-to-mokumoku.sh --check
+
+# 2. ドライラン検証（JS/埋め込みBash構文検査 → 一時Worktree変換 → mokumoku同期①〜⑥ → npm test & build）
+./scripts/sync-to-mokumoku.sh
+
+# 3. コミット済みの変更を GitHub Pages と mokumoku.ipfde.com の両方へワンコマンド反映
+./scripts/sync-to-mokumoku.sh --push
+```
+
+---
+
 ## ディレクトリ構成
 
 ```text
 amd-pro-webapp/
 ├── .nojekyll                # GitHub Pages Jekyllスキップ指定
+├── AGENTS.md                # AIエージェント向けSSOT規定＆2サイト同期ルール
 ├── index.html               # アプリケーションシェル（OGP/Twitter Card・ARIAタブ・3ステップ導入ヒーロー）
+├── scripts/
+│   └── sync-to-mokumoku.sh  # mokumoku.ipfde.com へのワンコマンド検証・変換・同期デプロイスクリプト
 ├── assets/
 │   ├── favicon.svg          # ベクターファビコン
 │   ├── og-image.png         # OGP / SNS共有カード画像 (1200x630)
