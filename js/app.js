@@ -1169,12 +1169,13 @@
       "</p>" +
       '<div class="starter-kit-bar" style="margin-top:0; margin-bottom:0.95rem;">' +
       '<div class="starter-kit-info">' +
-      "<strong>📦 リファレンス雛形一式（5ファイル）を手元に取得</strong>" +
-      "<span><code>AGENTS.md</code> / <code>SPEC-template.md</code> / <code>TASKS.md</code> / <code>HANDOFF.md</code> / <code>verify.sh</code> をダウンロードまたは一括コピーしてローカルエディタで設計することも可能です。</span>" +
+      "<strong>📦 リファレンス雛形＆実践スクリプト一式を手元に取得</strong>" +
+      "<span>フルキット（全9種：基本5ファイル＋<code>check-scope.sh</code> / <code>parallel-worktree.sh</code> / <code>run-loop.sh</code> / <code>verifier-system.md</code>）または最小5種を選べます。</span>" +
       "</div>" +
       '<div class="btn-group-wrap">' +
-      '<button type="button" class="btn btn-teal" style="font-size:0.8rem; padding:0.42rem 0.8rem;" data-action="dl-starter-zip">📦 スターターキット (.zip) DL</button>' +
-      '<button type="button" class="btn btn-secondary" style="font-size:0.8rem; padding:0.42rem 0.8rem;" data-action="copy-starter-all">📋 全5ファイル一括コピー</button>' +
+      '<button type="button" class="btn btn-teal" style="font-size:0.79rem; padding:0.4rem 0.76rem;" data-action="dl-starter-full">📦 フルキット9種 (.zip)</button>' +
+      '<button type="button" class="btn btn-secondary" style="font-size:0.79rem; padding:0.4rem 0.72rem;" data-action="dl-starter-minimal">📦 最小5種 (.zip)</button>' +
+      '<button type="button" class="btn btn-secondary" style="font-size:0.79rem; padding:0.4rem 0.72rem;" data-action="copy-starter-all">📋 全9種コピー</button>' +
       "</div>" +
       "</div>" +
       '<div class="sub-tabs" style="margin-bottom:0.65rem;">' +
@@ -1566,17 +1567,22 @@
         return;
       }
 
-      // Starter Kit ZIP Download & Bulk Copy
-      if (target.closest("[data-action='dl-starter-zip']")) {
-        window.AMD_PRO.toolkit.downloadStarterKitZip();
+      // Starter Kit ZIP Download (Full 9-file / Minimal 5-file) & Bulk Copy
+      if (target.closest("[data-action='dl-starter-full']") || target.closest("[data-action='dl-starter-zip']")) {
+        window.AMD_PRO.toolkit.downloadStarterKitZip("full");
+        return;
+      }
+
+      if (target.closest("[data-action='dl-starter-minimal']")) {
+        window.AMD_PRO.toolkit.downloadStarterKitZip("minimal");
         return;
       }
 
       if (target.closest("[data-action='copy-starter-all']")) {
-        var bundle = window.AMD_PRO.toolkit.buildStarterKitBundleText();
+        var bundle = window.AMD_PRO.toolkit.buildStarterKitBundleText("full");
         window.AMD_PRO.toolkit.copyTextToClipboard(
           bundle,
-          "✓ スターターキット全5ファイル（Markdown一式）をコピーしました"
+          "✓ フルキット全9ファイル（Markdown＋シェルスクリプト一式）をコピーしました"
         );
         return;
       }

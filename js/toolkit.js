@@ -1,6 +1,7 @@
 /* ==========================================================================
    AMD-Pro Toolkit Module
-   1. Starter Kit (5 Reference SSOT Files) -> Pure-JS ZIP Download & Bulk Copy
+   1. Starter Kit Exporter (Minimal 5-File ZIP & Full 9-File Autonomous Kit ZIP)
+      -> Pulls executable scripts directly from curriculum chapters (SSOT)
    2. Independent Verifier AI Grading Prompt Builder (Case Studies & Practical)
    3. Clipboard Copy Utility (Clipboard API + file:// execCommand Fallback + Toast)
    ========================================================================== */
@@ -10,14 +11,29 @@ window.AMD_PRO = window.AMD_PRO || {};
 (function () {
   "use strict";
 
+  function getCurriculumArtifactCode(filename) {
+    var curr = window.AMD_PRO.curriculum;
+    if (!curr || !curr.chapters) return "";
+    for (var i = 0; i < curr.chapters.length; i++) {
+      var arts = curr.chapters[i].artifacts || [];
+      for (var j = 0; j < arts.length; j++) {
+        if (arts[j].filename === filename) {
+          return arts[j].code + (arts[j].code.endsWith("\n") ? "" : "\n");
+        }
+      }
+    }
+    return "";
+  }
+
   /* ------------------------------------------------------------------------
-     1. Reference Starter Kit Files (5 Core Files)
+     1. Reference Starter Kit Files (Minimal 5 Core + Full 9 Autonomous Files)
      ------------------------------------------------------------------------ */
-  var starterKitFiles = [
-    {
-      path: "AGENTS.md",
-      executable: false,
-      content: `# AGENTS.md - Autonomous Development Constitution
+  function getStarterKitFiles(mode) {
+    var coreFiles = [
+      {
+        path: "AGENTS.md",
+        executable: false,
+        content: `# AGENTS.md - Autonomous Development Constitution
 
 > このファイルは全セッション・全AIエージェント共通の「静的ルール（不変憲法）」です。
 > 120行以内を維持し、進行中タスクのTODOや一時的なデバッグログは追記しないでください。
@@ -37,7 +53,7 @@ window.AMD_PRO = window.AMD_PRO || {};
 ## 3. Protected Paths & Anti-Tampering Guardrails
 - **READ-ONLY（編集厳禁）**:
   - \`docs/specs/**\`
-  - \`scripts/verify.sh\`
+  - \`scripts/verify.sh\`, \`scripts/check-scope.sh\`, \`scripts/run-loop.sh\`
   - \`.eslintrc*\`, \`biome.json\`, \`tsconfig.json\`, \`.github/**\`
 - **報酬ハッキング（テスト形骸化）の禁止**:
   - 既存テストの削除、\`.skip\` / \`.only\` の付与、アサーションの弱体化、\`@ts-ignore\` / \`any\` によるエラー回避は \`verify.sh\` によって機械的に拒否（exit 1）される。
@@ -53,11 +69,11 @@ window.AMD_PRO = window.AMD_PRO || {};
 2. 新規外部依存パッケージの追加、本番DBの破壊的マイグレーション、認証認可・課金境界の変更が必要になったとき
 3. 同一タスクで3回連続して \`verify.sh\` または独立レビュー（Verifier）に失敗したとき
 `
-    },
-    {
-      path: "docs/specs/SPEC-template.md",
-      executable: false,
-      content: `# SPEC-001: [機能タイトルを記入]
+      },
+      {
+        path: "docs/specs/SPEC-template.md",
+        executable: false,
+        content: `# SPEC-001: [機能タイトルを記入]
 
 - **Status**: Draft | Approved | Implemented
 - **Owner**: [担当者名]
@@ -84,16 +100,16 @@ window.AMD_PRO = window.AMD_PRO || {};
 
 ## 5. Verification Command（完了判定コマンド）
 \`\`\`bash
-./scripts/verify.sh
+BASELINE_TESTS=0 ./scripts/verify.sh
 \`\`\`
 - 終了コード \`0\` であること。
 - 既存テスト総数が減少しておらず、\`.skip\` / \`@ts-ignore\` が新規混入していないこと。
 `
-    },
-    {
-      path: "state/TASKS.md",
-      executable: false,
-      content: `# TASKS: SPEC-001 タスク分解台帳（Diamond DAG）
+      },
+      {
+        path: "state/TASKS.md",
+        executable: false,
+        content: `# TASKS: SPEC-001 タスク分解台帳（Diamond DAG）
 
 > 原則：1タスク ＝ 1セッション完結 ＝ 1グリーンコミット。
 > 並列（Parallel）タスクは必ず \`git worktree\` で作業ツリーを物理分離して実行すること。
@@ -111,11 +127,11 @@ window.AMD_PRO = window.AMD_PRO || {};
 - \`DONE\`: \`verify.sh\` 通過 ＆ 独立 Verifier セッションで \`APPROVED\` ＆ コミット完了
 - \`BLOCKED\`: 仕様矛盾または3回連続失敗により安全停止中（\`state/ESCALATION.md\` 参照）
 `
-    },
-    {
-      path: "state/HANDOFF.md",
-      executable: false,
-      content: `# HANDOFF: セッション引き継ぎ書
+      },
+      {
+        path: "state/HANDOFF.md",
+        executable: false,
+        content: `# HANDOFF: セッション引き継ぎ書
 
 > 生のチャットログや長大なスタックトレース全文を貼り付けず、次セッションが1分で再開できる事実のみを蒸留してください。
 
@@ -142,69 +158,43 @@ window.AMD_PRO = window.AMD_PRO || {};
 ## 4. 次セッションの初手（Next Immediate Action）
 1. [次に開くべきファイルパスと行番号、具体的な修正方針を1〜2文で指定]
 `
-    },
-    {
-      path: "scripts/verify.sh",
-      executable: true,
-      content: `#!/usr/bin/env bash
-# ==============================================================================
-# AMD-Pro 3-Gate Deterministic Verification Harness (READ-ONLY for Generators)
-# Usage: BASELINE_TESTS=0 ./scripts/verify.sh [optional-test-filter]
-# ==============================================================================
-set -euo pipefail
+      },
+      {
+        path: "scripts/verify.sh",
+        executable: true,
+        content: getCurriculumArtifactCode("scripts/verify.sh")
+      }
+    ];
 
-BASE_REF="\${BASE_REF:-HEAD}"
-BASELINE_TESTS="\${BASELINE_TESTS:-0}"
-TEST_FILTER="\${1:-}"
-
-echo "[Gate 1/3] Checking protected files against unauthorized modification..."
-PROTECTED_REGEX='^(docs/specs/|scripts/verify\\.sh|\\.eslintrc|biome\\.json|tsconfig\\.json|\\.github/)'
-MODIFIED="$(git diff --name-only "$BASE_REF" 2>/dev/null || true)"
-STAGED="$(git diff --cached --name-only 2>/dev/null || true)"
-ALL_CHANGED="$(printf "%s\\n%s" "$MODIFIED" "$STAGED" | sort -u | sed '/^$/d')"
-
-if printf "%s\\n" "$ALL_CHANGED" | grep -E "$PROTECTED_REGEX" >/dev/null 2>&1; then
-  echo "ERROR [Gate 1]: Protected path modified! Revert unauthorized changes:" >&2
-  printf "%s\\n" "$ALL_CHANGED" | grep -E "$PROTECTED_REGEX" >&2
-  exit 1
-fi
-
-echo "[Gate 2/3] Checking diff for reward-hacking / test tampering directives..."
-TAMPER_REGEX='^\\+[^+].*(\\.skip\\s*\\(|\\.only\\s*\\(|@ts-ignore|@ts-expect-error|eslint-disable|biome-ignore)'
-if git diff "$BASE_REF" 2>/dev/null | grep -E "$TAMPER_REGEX" >/dev/null 2>&1; then
-  echo "ERROR [Gate 2]: Test skip or linter suppression directive detected in git diff!" >&2
-  exit 1
-fi
-
-if [[ -d "test" || -d "src" ]]; then
-  CURRENT_TESTS="$(grep -rnE '\\b(it|test)\\s*\\(' test src 2>/dev/null | wc -l | tr -d ' ')"
-  if (( CURRENT_TESTS < BASELINE_TESTS )); then
-    echo "ERROR [Gate 2]: Test count dropped! Baseline=\${BASELINE_TESTS}, Current=\${CURRENT_TESTS}" >&2
-    exit 1
-  fi
-fi
-
-echo "[Gate 3/3] Optional scope boundary & deterministic quality checks..."
-if [[ -n "\${ALLOWED_SCOPE_REGEX:-}" ]] && [[ -x "./scripts/check-scope.sh" ]]; then
-  ./scripts/check-scope.sh "$ALLOWED_SCOPE_REGEX" "$BASE_REF"
-fi
-
-if [[ -f "package.json" ]]; then
-  npm run typecheck --if-present
-  npm run lint --if-present
-  if [[ -n "$TEST_FILTER" ]]; then
-    npm test -- "$TEST_FILTER"
-  else
-    npm test
-  fi
-else
-  echo "NOTE: Configure project-specific typecheck/lint/test commands in scripts/verify.sh."
-fi
-
-echo "ALL 3 VERIFICATION GATES PASSED (exit 0)"
-`
+    if (mode === "minimal") {
+      return coreFiles;
     }
-  ];
+
+    var advancedFiles = [
+      {
+        path: "scripts/check-scope.sh",
+        executable: true,
+        content: getCurriculumArtifactCode("scripts/check-scope.sh")
+      },
+      {
+        path: "scripts/parallel-worktree.sh",
+        executable: true,
+        content: getCurriculumArtifactCode("scripts/parallel-worktree.sh")
+      },
+      {
+        path: "scripts/run-loop.sh",
+        executable: true,
+        content: getCurriculumArtifactCode("scripts/run-loop.sh")
+      },
+      {
+        path: "prompts/verifier-system.md",
+        executable: false,
+        content: getCurriculumArtifactCode("prompts/verifier-system.md")
+      }
+    ];
+
+    return coreFiles.concat(advancedFiles);
+  }
 
   /* ------------------------------------------------------------------------
      2. Pure-JS PKZIP Builder (Store Mode, UTF-8, Valid CRC-32, UNIX Mode)
@@ -229,7 +219,9 @@ echo "ALL 3 VERIFICATION GATES PASSED (exit 0)"
     return (crc ^ 0xffffffff) >>> 0;
   }
 
-  function buildStarterKitZipBlob() {
+  function buildStarterKitZipBlob(mode) {
+    var files = getStarterKitFiles(mode);
+    var rootFolder = mode === "minimal" ? "amd-pro-minimal-kit" : "amd-pro-full-kit";
     var encoder = new TextEncoder();
     var localParts = [];
     var centralParts = [];
@@ -245,38 +237,36 @@ echo "ALL 3 VERIFICATION GATES PASSED (exit 0)"
       (((now.getMonth() + 1) & 0x0f) << 5) |
       (now.getDate() & 0x1f);
 
-    starterKitFiles.forEach(function (file) {
-      var fullPath = "amd-pro-starter-kit/" + file.path;
+    files.forEach(function (file) {
+      var fullPath = rootFolder + "/" + file.path;
       var nameBytes = encoder.encode(fullPath);
       var dataBytes = encoder.encode(file.content);
       var crc = crc32(dataBytes);
       var size = dataBytes.length;
 
-      // Local File Header (30 bytes + filename)
       var lfh = new ArrayBuffer(30 + nameBytes.length);
       var lv = new DataView(lfh);
-      lv.setUint32(0, 0x04034b50, true); // Signature
-      lv.setUint16(4, 20, true);         // Version needed (2.0)
-      lv.setUint16(6, 0x0800, true);     // UTF-8 flag
-      lv.setUint16(8, 0, true);          // Compression: 0 (Store)
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
       lv.setUint16(10, dosTime, true);
       lv.setUint16(12, dosDate, true);
       lv.setUint32(14, crc, true);
       lv.setUint32(18, size, true);
       lv.setUint32(22, size, true);
       lv.setUint16(26, nameBytes.length, true);
-      lv.setUint16(28, 0, true);         // Extra len
+      lv.setUint16(28, 0, true);
       new Uint8Array(lfh, 30).set(nameBytes);
 
-      // Central Directory Header (46 bytes + filename)
       var cdh = new ArrayBuffer(46 + nameBytes.length);
       var cv = new DataView(cdh);
       var unixMode = file.executable ? 0o100755 : 0o100644;
-      cv.setUint32(0, 0x02014b50, true); // Signature
-      cv.setUint16(4, 0x0314, true);     // Version made by: UNIX (3) + 2.0
-      cv.setUint16(6, 20, true);         // Version needed
-      cv.setUint16(8, 0x0800, true);     // UTF-8 flag
-      cv.setUint16(10, 0, true);         // Store
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 0x0314, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
       cv.setUint16(12, dosTime, true);
       cv.setUint16(14, dosDate, true);
       cv.setUint32(16, crc, true);
@@ -287,8 +277,8 @@ echo "ALL 3 VERIFICATION GATES PASSED (exit 0)"
       cv.setUint16(32, 0, true);
       cv.setUint16(34, 0, true);
       cv.setUint16(36, 0, true);
-      cv.setUint32(38, (unixMode << 16) >>> 0, true); // External attrs (UNIX perms)
-      cv.setUint32(42, offset, true);    // Relative offset of local header
+      cv.setUint32(38, (unixMode << 16) >>> 0, true);
+      cv.setUint32(42, offset, true);
       new Uint8Array(cdh, 46).set(nameBytes);
 
       localParts.push(new Uint8Array(lfh), dataBytes);
@@ -300,14 +290,13 @@ echo "ALL 3 VERIFICATION GATES PASSED (exit 0)"
       return acc + arr.byteLength;
     }, 0);
 
-    // End of Central Directory Record (22 bytes)
     var eocd = new ArrayBuffer(22);
     var ev = new DataView(eocd);
     ev.setUint32(0, 0x06054b50, true);
     ev.setUint16(4, 0, true);
     ev.setUint16(6, 0, true);
-    ev.setUint16(8, starterKitFiles.length, true);
-    ev.setUint16(10, starterKitFiles.length, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
     ev.setUint32(12, cdSize, true);
     ev.setUint32(16, offset, true);
     ev.setUint16(20, 0, true);
@@ -316,28 +305,38 @@ echo "ALL 3 VERIFICATION GATES PASSED (exit 0)"
     return new Blob(blobParts, { type: "application/zip" });
   }
 
-  function downloadStarterKitZip() {
-    var blob = buildStarterKitZipBlob();
+  function downloadStarterKitZip(mode) {
+    var kitMode = mode === "minimal" ? "minimal" : "full";
+    var fileName =
+      kitMode === "minimal" ? "amd-pro-minimal-kit.zip" : "amd-pro-full-kit.zip";
+    var label =
+      kitMode === "minimal"
+        ? "最小構成5ファイル (amd-pro-minimal-kit.zip)"
+        : "全スクリプト入りフルキット9種 (amd-pro-full-kit.zip)";
+
+    var blob = buildStarterKitZipBlob(kitMode);
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download = "amd-pro-starter-kit.zip";
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(function () {
       URL.revokeObjectURL(url);
     }, 2000);
-    showToast("📦 amd-pro-starter-kit.zip（標準5ファイル一式）をダウンロードしました");
+    showToast("📦 " + label + " をダウンロードしました");
   }
 
-  function buildStarterKitBundleText() {
+  function buildStarterKitBundleText(mode) {
+    var kitMode = mode === "minimal" ? "minimal" : "full";
+    var files = getStarterKitFiles(kitMode);
     var lines = [
-      "# AMD-Pro リファレンス・スターターキット一式（全5ファイル）",
-      "# リポジトリルートに以下のパス構成で配置してください（scripts/verify.sh には chmod +x を付与）。",
+      "# AMD-Pro リファレンス・スターターキット一式（全" + files.length + "ファイル）",
+      "# リポジトリルートに以下のパス構成で配置してください（scripts/*.sh には chmod +x を付与）。",
       ""
     ];
-    starterKitFiles.forEach(function (f) {
+    files.forEach(function (f) {
       var ext = f.path.split(".").pop() || "text";
       var fence = f.content.indexOf("```") !== -1 ? "````" : "```";
       lines.push("## File: `" + f.path + "`" + (f.executable ? " (executable `0755`)" : ""));
@@ -580,7 +579,7 @@ echo "ALL 3 VERIFICATION GATES PASSED (exit 0)"
   }
 
   window.AMD_PRO.toolkit = {
-    starterKitFiles: starterKitFiles,
+    getStarterKitFiles: getStarterKitFiles,
     downloadStarterKitZip: downloadStarterKitZip,
     buildStarterKitBundleText: buildStarterKitBundleText,
     buildCaseGradingPrompt: buildCaseGradingPrompt,

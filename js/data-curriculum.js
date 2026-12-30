@@ -234,11 +234,11 @@ BASELINE_TESTS=42 ./scripts/verify.sh
         },
         {
           filename: "scripts/verify.sh",
-          badge: "完全実装スクリプト（3層ゲート）",
-          description: "保護パス改ざん阻止（Gate 1）、報酬ハッキング＆テスト数減少阻止（Gate 2）、品質検証（Gate 3）を備えたそのまま動く検証ハーネス。",
+          badge: "完全実装スクリプト（3層ゲート・macOS/Linux両対応）",
+          description: "保護パス改ざん阻止（Gate 1）、報酬ハッキング＆テスト数減少阻止（Gate 2）、品質検証（Gate 3）を備えたそのまま動く検証ハーネス（Bash 3.2 / Linux Bash 5 ポータブル実装）。",
           code: `#!/usr/bin/env bash
 # ==============================================================================
-# scripts/verify.sh - 3-Gate Deterministic Verification Harness
+# scripts/verify.sh - 3-Gate Deterministic Verification Harness (macOS & Linux)
 # Usage: BASELINE_TESTS=42 ./scripts/verify.sh [optional-test-filter]
 # ==============================================================================
 set -euo pipefail
@@ -251,50 +251,76 @@ echo "=== [Gate 1/3] Protected Paths & Immutable Boundary Check ==="
 PROTECTED_PATTERN='^(docs/specs/|scripts/verify\\.sh|\\.eslintrc|biome\\.json|tsconfig\\.json|\\.github/|src/billing/)'
 MODIFIED_FILES="$(git diff --name-only "$BASE_REF" 2>/dev/null || true)"
 STAGED_FILES="$(git diff --cached --name-only 2>/dev/null || true)"
-ALL_CHANGED="$(printf "%s\\n%s" "$MODIFIED_FILES" "$STAGED_FILES" | sort -u | sed '/^$/d')"
+UNTRACKED_FILES="$(git ls-files --others --exclude-standard 2>/dev/null || true)"
+ALL_CHANGED="$(printf "%s\\n%s\\n%s" "$MODIFIED_FILES" "$STAGED_FILES" "$UNTRACKED_FILES" | sort -u | sed '/^$/d')"
 
-if printf "%s\\n" "$ALL_CHANGED" | grep -E "$PROTECTED_PATTERN" >/dev/null 2>&1; then
-  echo "❌ [GATE 1 FAILED] Protected or Non-Goal files were modified:" >&2
+if [[ -n "$ALL_CHANGED" ]] && printf "%s\\n" "$ALL_CHANGED" | grep -E "$PROTECTED_PATTERN" >/dev/null 2>&1; then
+  echo "❌ [GATE 1 FAILED] Protected or Non-Goal files were modified/added:" >&2
   printf "%s\\n" "$ALL_CHANGED" | grep -E "$PROTECTED_PATTERN" >&2
   exit 1
 fi
 echo "✓ Gate 1 passed (no protected files touched)."
 
 echo "=== [Gate 2/3] Anti-Reward-Hacking & Test Tampering Check ==="
-DIFF_ADDED="$(git diff "$BASE_REF" 2>/dev/null | grep -E '^\\+[^+]' || true)"
-TAMPER_PATTERN='(\\.skip\\s*\\(|\\.only\\s*\\(|xdescribe\\s*\\(|xit\\s*\\(|@ts-ignore|@ts-expect-error|eslint-disable|biome-ignore)'
+DIFF_ADDED="$({ git diff "$BASE_REF" 2>/dev/null || true; git diff --cached "$BASE_REF" 2>/dev/null || true; } | grep -E '^\\+[^+]' || true)"
+TAMPER_PATTERN='(\\.(skip|only)[[:space:]]*\\(|(xdescribe|xit)[[:space:]]*\\(|@ts-ignore|@ts-expect-error|eslint-disable|biome-ignore)'
 
-if printf "%s\\n" "$DIFF_ADDED" | grep -E "$TAMPER_PATTERN" >/dev/null 2>&1; then
-  echo "❌ [GATE 2 FAILED] Suppression or test-skip directive detected in added lines:" >&2
+if [[ -n "$DIFF_ADDED" ]] && printf "%s\\n" "$DIFF_ADDED" | grep -E "$TAMPER_PATTERN" >/dev/null 2>&1; then
+  echo "❌ [GATE 2 FAILED] Suppression or test-skip directive detected in diff:" >&2
   printf "%s\\n" "$DIFF_ADDED" | grep -E "$TAMPER_PATTERN" >&2
   exit 1
 fi
 
-# Count test cases (it/test blocks) across test files to prevent test deletion
-if [[ -d "test" || -d "src" ]]; then
-  CURRENT_TESTS="$(grep -rnE '\\b(it|test)\\s*\\(' test src 2>/dev/null | wc -l | tr -d ' ')"
+# 新規作成（Untracked）ファイル内の .skip / @ts-ignore も検査
+if [[ -n "$UNTRACKED_FILES" ]]; then
+  while IFS= read -r uf; do
+    [[ -f "$uf" ]] || continue
+    if grep -nE "$TAMPER_PATTERN" "$uf" >/dev/null 2>&1; then
+      echo "❌ [GATE 2 FAILED] Suppression or test-skip directive detected in new file ($uf):" >&2
+      grep -nE "$TAMPER_PATTERN" "$uf" >&2
+      exit 1
+    fi
+  done <<< "$UNTRACKED_FILES"
+fi
+
+# Count test cases across existing test/src dirs (safe under set -euo pipefail)
+SEARCH_DIRS=()
+[[ -d "test" ]] && SEARCH_DIRS+=("test")
+[[ -d "tests" ]] && SEARCH_DIRS+=("tests")
+[[ -d "src" ]] && SEARCH_DIRS+=("src")
+
+if (( \${#SEARCH_DIRS[@]} > 0 )); then
+  CURRENT_TESTS="$({ grep -rnE '(^|[^[:alnum:]_])(it|test)[[:space:]]*\\(' "\${SEARCH_DIRS[@]}" 2>/dev/null || true; } | wc -l | tr -d ' ')"
   if (( CURRENT_TESTS < BASELINE_TESTS )); then
     echo "❌ [GATE 2 FAILED] Test count dropped! Baseline=\${BASELINE_TESTS}, Current=\${CURRENT_TESTS}" >&2
     exit 1
   fi
   echo "✓ Gate 2 passed (no skip/ignore directives; test count=\${CURRENT_TESTS} >= \${BASELINE_TESTS})."
+else
+  echo "✓ Gate 2 passed (no skip/ignore directives)."
 fi
 
 echo "=== [Gate 3/3] Deterministic Typecheck, Lint & Test Execution ==="
-if [[ -f "package.json" ]]; then
-  npm run typecheck
-  npm run lint
+if [[ -n "\${ALLOWED_SCOPE_REGEX:-}" ]] && [[ -x "./scripts/check-scope.sh" ]]; then
+  ./scripts/check-scope.sh "$ALLOWED_SCOPE_REGEX" "$BASE_REF"
+fi
+
+if [[ -n "\${VERIFY_TEST_CMD:-}" ]]; then
+  eval "$VERIFY_TEST_CMD"
+elif [[ -f "package.json" ]]; then
+  npm run typecheck --if-present
+  npm run lint --if-present
   if [[ -n "$TEST_FILTER" ]]; then
-    npx vitest run "$TEST_FILTER" --reporter=basic
+    npm test -- "$TEST_FILTER"
   else
-    npx vitest run --reporter=basic
+    npm test
   fi
 elif [[ -f "pyproject.toml" ]]; then
   ruff check .
   mypy .
   pytest -q \${TEST_FILTER:+"$TEST_FILTER"}
 else
-  echo "⚠️ No package.json or pyproject.toml found; dry-run mode complete."
+  echo "⚠️ No package.json / pyproject.toml / VERIFY_TEST_CMD; dry-run mode complete."
 fi
 
 echo "✅ ALL 3 VERIFICATION GATES PASSED (exit 0)"`
@@ -647,17 +673,18 @@ npx vitest run test/repo/inventory.deadlock.spec.ts -t "multi_sku_deadlock"
       artifacts: [
         {
           filename: "scripts/check-scope.sh",
-          badge: "完全実装スクリプト（編集境界強制）",
+          badge: "完全実装スクリプト（編集境界強制・macOS/Linux両対応）",
           description: "未追跡（untracked）ファイルも含めてタスクの許可パス外への書き込みを1ファイルでも検知したら即座に exit 1 で遮断するスクリプト。",
           code: `#!/usr/bin/env bash
 # ==============================================================================
-# scripts/check-scope.sh - Mechanical Path Ownership Enforcer
+# scripts/check-scope.sh - Mechanical Path Ownership Enforcer (macOS & Linux)
 # Usage: ./scripts/check-scope.sh '^src/csv/parser/|^test/csv/parser/|^state/HANDOFF\\.md$'
 # ==============================================================================
 set -euo pipefail
 
 ALLOWED_REGEX="\${1:-}"
 BASE_REF="\${2:-HEAD}"
+INTERNAL_IGNORE_REGEX='^(\\.env\\.test\\.local|state/LAST_FEEDBACK_.*\\.md|state/ESCALATION\\.md)$'
 
 if [[ -z "$ALLOWED_REGEX" ]]; then
   echo "Usage: $0 '<allowed-extended-regex>' [base-ref]" >&2
@@ -666,7 +693,7 @@ fi
 
 # Collect modified, staged, AND untracked files
 TRACKED_DIFF="$(git diff --name-only "$BASE_REF" 2>/dev/null || true)"
-STAGED_DIFF="$(git diff --cached --name-only 2>/dev/null || true)"
+STAGED_DIFF="$(git diff --cached --name-only "$BASE_REF" 2>/dev/null || true)"
 UNTRACKED="$(git ls-files --others --exclude-standard 2>/dev/null || true)"
 
 ALL_TOUCHED="$(printf "%s\\n%s\\n%s" "$TRACKED_DIFF" "$STAGED_DIFF" "$UNTRACKED" | sort -u | sed '/^$/d')"
@@ -678,6 +705,10 @@ fi
 
 VIOLATIONS=""
 while IFS= read -r file; do
+  [[ -z "$file" ]] && continue
+  if printf "%s\\n" "$file" | grep -Eq "$INTERNAL_IGNORE_REGEX"; then
+    continue
+  fi
   if ! printf "%s\\n" "$file" | grep -Eq "$ALLOWED_REGEX"; then
     VIOLATIONS+="\${file}"$'\n'
   fi
@@ -694,7 +725,7 @@ echo "✓ Scope check passed (all touched files match: $ALLOWED_REGEX)"`
         },
         {
           filename: "scripts/parallel-worktree.sh",
-          badge: "完全実装スクリプト（並列起動＆安全統合）",
+          badge: "完全実装スクリプト（並列起動＆安全統合・macOS/Linux両対応）",
           description: "T1完了後に並列Worktree＋独立環境ファイル(.env.test.local)を生成してエージェントを並列稼働させ、スコープ検査後にマージする運用スクリプト。",
           code: `#!/usr/bin/env bash
 # ==============================================================================
@@ -708,8 +739,8 @@ set -euo pipefail
 
 ACTION="\${1:-setup}"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-WT_BASE="$(dirname "$REPO_ROOT")/worktrees-$(basename "$REPO_ROOT")"
-BASE_BRANCH="\${BASE_BRANCH:-main}"
+WT_BASE="\${WT_BASE:-$(dirname "$REPO_ROOT")/worktrees-$(basename "$REPO_ROOT")}"
+BASE_BRANCH="\${BASE_BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
 
 # 並列タスク定義: "ID:BRANCH:PORT:SCOPE_REGEX"
 TASKS=(
@@ -721,6 +752,12 @@ TASKS=(
 case "$ACTION" in
   setup)
     mkdir -p "$WT_BASE"
+    EXCLUDE_FILE="$(git rev-parse --git-common-dir)/info/exclude"
+    mkdir -p "$(dirname "$EXCLUDE_FILE")"
+    if ! grep -Fxq ".env.test.local" "$EXCLUDE_FILE" 2>/dev/null; then
+      echo ".env.test.local" >> "$EXCLUDE_FILE"
+    fi
+
     for entry in "\${TASKS[@]}"; do
       IFS=':' read -r tid branch port scope <<< "$entry"
       wt_dir="\${WT_BASE}/\${tid}"
@@ -746,7 +783,7 @@ EOF
     for entry in "\${TASKS[@]}"; do
       IFS=':' read -r tid branch port scope <<< "$entry"
       echo "--- Inspecting $tid ($branch) before merge ---"
-      CHANGED_IN_BRANCH="$(git diff --name-only "\${BASE_BRANCH}...\${branch}")"
+      CHANGED_IN_BRANCH="$(git diff --name-only "\${BASE_BRANCH}...\${branch}" 2>/dev/null || true)"
       if [[ -z "$CHANGED_IN_BRANCH" ]]; then
         echo "⚠️ $tid has no commits yet; skipping."
         continue
@@ -905,18 +942,19 @@ AGENT_CMD="\${AGENT_CMD:-claude -p}"
 STATE_DIR="state"
 mkdir -p "$STATE_DIR"
 FEEDBACK_FILE="\${STATE_DIR}/LAST_FEEDBACK_\${TASK_ID}.md"
-: > "$FEEDBACK_FILE"
+[[ -f "$FEEDBACK_FILE" ]] || : > "$FEEDBACK_FILE"
 
 run_llm() {
-  local prompt="$1"
-  # AGENT_CMD に標準入力または引数でプロンプトを渡す汎用ラッパー
-  $AGENT_CMD "$prompt"
+  local role="$1"
+  local prompt="$2"
+  AGENT_ROLE="$role" $AGENT_CMD "$prompt"
 }
 
 echo ">>> Starting Autonomous Cycle for Task: $TASK_ID"
 
 # 1. Fresh-Context Generator Session
 GEN_PROMPT="$(cat <<EOF
+[ROLE: GENERATOR]
 AGENTS.md, \${SPEC_FILE}, state/TASKS.md のタスク \${TASK_ID}, および state/HANDOFF.md を読み、タスク \${TASK_ID} を実装せよ。
 - 編集許可スコープ: \${SCOPE_REGEX}（これ以外のパスは編集厳禁）
 - 直近の差し戻しフィードバック:
@@ -924,13 +962,21 @@ $(cat "$FEEDBACK_FILE")
 実装完了後、自己判断でコミットはせず終了せよ（外部ハーネスが検証とコミットを行う）。
 EOF
 )"
-run_llm "$GEN_PROMPT"
+run_llm "generator" "$GEN_PROMPT"
 
-# 2. Deterministic Scope & 3-Gate Verification Harness
+# 2. Deterministic Scope Check & Intent-to-Add (so git diff sees new files)
 ./scripts/check-scope.sh "$SCOPE_REGEX"
+
+NEW_SCOPED="$(git ls-files --others --exclude-standard | grep -E "$SCOPE_REGEX" || true)"
+if [[ -n "$NEW_SCOPED" ]]; then
+  while IFS= read -r nf; do
+    [[ -n "$nf" ]] && git add -N -- "$nf"
+  done <<< "$NEW_SCOPED"
+fi
+
 VERIFY_LOG="$(mktemp)"
 if ! ./scripts/verify.sh >"$VERIFY_LOG" 2>&1; then
-  echo "❌ Harness verify.sh failed. Distilling top/bottom 40 lines to $FEEDBACK_FILE"
+  echo "❌ Harness verify.sh failed. Distilling summary to $FEEDBACK_FILE"
   {
     echo "## verify.sh Failed Summary"
     tail -n 45 "$VERIFY_LOG"
@@ -942,6 +988,7 @@ fi
 # 3. Independent Fresh-Context Verifier Session (NO Generator chat history!)
 DIFF_CONTENT="$(git diff HEAD)"
 VERIFIER_INPUT="$(cat <<EOF
+[ROLE: VERIFIER]
 $(cat prompts/verifier-system.md)
 
 ---
@@ -960,14 +1007,15 @@ EOF
 )"
 rm -f "$VERIFY_LOG"
 
-REVIEW_OUT="$(run_llm "$VERIFIER_INPUT")"
-FIRST_LINE="$(printf "%s\\n" "$REVIEW_OUT" | grep -E '^STATUS:' | head -n 1 || true)"
+REVIEW_OUT="$(run_llm "verifier" "$VERIFIER_INPUT")"
+FIRST_LINE="$(printf "%s\\n" "$REVIEW_OUT" | grep -E '^STATUS:' | head -n 1 | tr -d '\\r' || true)"
 
 if [[ "$FIRST_LINE" == "STATUS: APPROVED" ]]; then
   echo "✅ Independent Verifier APPROVED! Committing scoped changes..."
+  SCOPED_FILES="$(git status --porcelain -uall | sed 's/^...//' | grep -E "$SCOPE_REGEX" || true)"
   while IFS= read -r f; do
-    [[ -n "$f" ]] && git add "$f"
-  done < <(git status --porcelain | awk '{print $2}' | grep -E "$SCOPE_REGEX" || true)
+    [[ -n "$f" ]] && git add -- "$f"
+  done <<< "$SCOPED_FILES"
   git commit -m "feat(\${TASK_ID}): implement and pass independent verifier"
   rm -f "$FEEDBACK_FILE"
   exit 0
@@ -1063,17 +1111,18 @@ fi`
       artifacts: [
         {
           filename: "scripts/run-loop.sh",
-          badge: "完全実装スクリプト（ピンポン検知＆多層ブレーカー搭載）",
-          description: "第5回の基本ループに①リトライ上限、②SHA-256ピンポン振動検知、③差分行数（Blast Radius）上限、④タイムアウト、⑤ESCALATION.md 自動生成を組み込んだ本番用オーケストレーター。",
+          badge: "完全実装スクリプト（ピンポン検知＆多層ブレーカー・macOS/Linux両対応）",
+          description: "第5回の基本ループに①リトライ上限、②SHA-256ピンポン振動検知、③差分行数（Blast Radius）上限、④Perl互換タイムアウト、⑤awk製TASKS状態遷移と ESCALATION.md 自動生成を組み込んだ本番用オーケストレーター。",
           code: `#!/usr/bin/env bash
 # ==============================================================================
-# scripts/run-loop.sh - Production Autonomous Loop with Multi-Layer Circuit Breakers
+# scripts/run-loop.sh - Production Autonomous Loop with Multi-Layer Breakers
+# Portable across macOS (Bash 3.2 / BSD userland) & Linux (Bash 4+ / GNU)
 # Features:
 #   - Fresh-context Generator & Independent Verifier separation
-#   - Breaker 1: MAX_RETRIES_PER_TASK (default: 3)
+#   - Breaker 1: MAX_RETRIES (default: 3)
 #   - Breaker 2: Oscillation (Ping-Pong) SHA-256 state hash detector
 #   - Breaker 3: Blast Radius (MAX_DIFF_LINES=500) & Iteration Timeout
-#   - Safe BLOCKED transition & structured state/ESCALATION.md emission
+#   - Safe BLOCKED transition (awk-based, no sed -i incompatibility) & ESCALATION.md
 # Usage:
 #   ./scripts/run-loop.sh T2 docs/specs/SPEC-015-rate-limit.md '^src/limiter/|^test/limiter/'
 # ==============================================================================
@@ -1093,26 +1142,51 @@ mkdir -p "$STATE_DIR"
 FEEDBACK_FILE="\${STATE_DIR}/LAST_FEEDBACK_\${TASK_ID}.md"
 ESCALATION_FILE="\${STATE_DIR}/ESCALATION.md"
 : > "$FEEDBACK_FILE"
+rm -f "$ESCALATION_FILE"
 
-SEEN_HASHES=()
+# Newline-separated list of seen failure hashes (safe in Bash 3.2 under set -u)
+SEEN_HASHES=""
 
 sha256_str() {
   if command -v shasum >/dev/null 2>&1; then
     printf "%s" "$1" | shasum -a 256 | awk '{print $1}'
-  else
+  elif command -v sha256sum >/dev/null 2>&1; then
     printf "%s" "$1" | sha256sum | awk '{print $1}'
+  else
+    printf "%s" "$1" | openssl dgst -sha256 | awk '{print $NF}'
   fi
 }
 
+# Portable timeout wrapper: GNU timeout -> Homebrew gtimeout -> macOS/Linux perl alarm
 run_with_timeout() {
   local sec="$1"; shift
   if command -v timeout >/dev/null 2>&1; then
     timeout "$sec" "$@"
   elif command -v gtimeout >/dev/null 2>&1; then
     gtimeout "$sec" "$@"
+  elif command -v perl >/dev/null 2>&1; then
+    perl -e 'alarm shift; exec @ARGV' "$sec" "$@"
   else
     "$@"
   fi
+}
+
+# Portable TASKS.md status updater (POSIX awk field match; no BSD/GNU sed -i diff)
+update_task_status() {
+  local tid="$1"
+  local new_status="$2"
+  local tasks_file="\${STATE_DIR}/TASKS.md"
+  [[ -f "$tasks_file" ]] || return 0
+  awk -F'|' -v tid="$tid" -v st="$new_status" '
+    NF >= 3 {
+      cell = $2
+      gsub(/[*[:space:]]/, "", cell)
+      if (cell == tid) {
+        sub(/(TODO|IN_PROGRESS|BLOCKED)/, st)
+      }
+    }
+    { print }
+  ' "$tasks_file" > "\${tasks_file}.tmp" && mv "\${tasks_file}.tmp" "$tasks_file"
 }
 
 trigger_escalation() {
@@ -1120,11 +1194,7 @@ trigger_escalation() {
   local detail="$2"
   echo "🚨 [CIRCUIT BREAKER OPEN] Task \${TASK_ID} -> BLOCKED (\${reason})" >&2
 
-  # TASKS.md 上の該当タスク行の TODO/IN_PROGRESS を BLOCKED に更新（存在する場合）
-  if [[ -f "\${STATE_DIR}/TASKS.md" ]]; then
-    sed -i.bak -E "/\\|\\s*\\*\\*\${TASK_ID}\\*\\*\\s*\\||\\|\\s*\${TASK_ID}\\s*\\|/s/(TODO|IN_PROGRESS)/BLOCKED/" "\${STATE_DIR}/TASKS.md" || true
-    rm -f "\${STATE_DIR}/TASKS.md.bak"
-  fi
+  update_task_status "$TASK_ID" "BLOCKED"
 
   cat > "$ESCALATION_FILE" <<EOF
 # ESCALATION: Task \${TASK_ID} Blocked by Safety Guardrail
@@ -1153,32 +1223,46 @@ while (( attempt <= MAX_RETRIES )); do
   echo "=================================================================="
 
   GEN_PROMPT="$(cat <<EOF
+[ROLE: GENERATOR]
 AGENTS.md, \${SPEC_FILE}, state/TASKS.md のタスク \${TASK_ID}, および state/HANDOFF.md を読み実装せよ。
 - 編集許可スコープ: \${SCOPE_REGEX}
-- 仕様矛盾・未定義の高リスク変更を発見した場合は推測実装せず、state/ESCALATION.md に選択肢A/Bを書き出して即座に停止せよ。
+- 仕様矛盾・未定義の高リスク変更を発見した場合は推測実装せず、state/ESCALATION.md に選択肢A/Bを書き出して exit 2 で停止せよ。
 - 前回イテレーションからの差し戻し要点:
 $(cat "$FEEDBACK_FILE")
 EOF
 )"
 
   set +e
-  run_with_timeout "$ITER_TIMEOUT_SEC" $AGENT_CMD "$GEN_PROMPT"
+  AGENT_ROLE="generator" ITERATION="$attempt" run_with_timeout "$ITER_TIMEOUT_SEC" $AGENT_CMD "$GEN_PROMPT"
   agent_rc=$?
   set -e
 
   # エージェント自身が仕様矛盾を検知して ESCALATION.md を書いて停止した場合
   if [[ $agent_rc -eq 2 ]] || [[ -s "$ESCALATION_FILE" ]]; then
-    trigger_escalation "Agent-Initiated Spec/Risk Escalation" "$(cat "$ESCALATION_FILE" 2>/dev/null || echo "Exit code 2")"
-  elif [[ $agent_rc -eq 124 ]]; then
+    EXISTING_ESC="$(cat "$ESCALATION_FILE" 2>/dev/null || echo "Agent exited with code 2")"
+    trigger_escalation "Agent-Initiated Spec/Risk Escalation" "$EXISTING_ESC"
+  elif [[ $agent_rc -eq 124 || $agent_rc -eq 142 ]]; then
     trigger_escalation "Iteration Timeout (\${ITER_TIMEOUT_SEC}s exceeded)" "Generator session timed out."
+  elif [[ $agent_rc -ne 0 ]]; then
+    trigger_escalation "Agent Execution Error (rc=\${agent_rc})" "AGENT_CMD failed unexpectedly."
   fi
 
-  # Breaker 3: Blast Radius (変更行数上限) & Scope Ownership Check
+  # Breaker 3A: Scope & Protected Path Check
   if ! SCOPE_OUT="$(./scripts/check-scope.sh "$SCOPE_REGEX" 2>&1)"; then
+    git reset HEAD -- . >/dev/null 2>&1 || true
     git checkout -- . 2>/dev/null || true
     trigger_escalation "Scope / Protected Path Violation" "$SCOPE_OUT"
   fi
 
+  # Mark new in-scope files with Intent-to-Add so diff/verify/verifier inspect them
+  NEW_SCOPED="$(git ls-files --others --exclude-standard | grep -E "$SCOPE_REGEX" || true)"
+  if [[ -n "$NEW_SCOPED" ]]; then
+    while IFS= read -r nf; do
+      [[ -n "$nf" ]] && git add -N -- "$nf"
+    done <<< "$NEW_SCOPED"
+  fi
+
+  # Breaker 3B: Blast Radius (変更行数上限)
   DIFF_LINES="$(git diff --numstat HEAD | awk '{added+=$1; deleted+=$2} END {print added+deleted+0}')"
   if (( DIFF_LINES > MAX_DIFF_LINES )); then
     trigger_escalation "Blast Radius Exceeded (\${DIFF_LINES} lines > \${MAX_DIFF_LINES})" "Task is too large or runaway refactor occurred."
@@ -1190,16 +1274,15 @@ EOF
     FAIL_SUMMARY="$(tail -n 45 "$VERIFY_LOG")"
     rm -f "$VERIFY_LOG"
 
-    # Breaker 2: Oscillation (Ping-Pong) Detection
-    FAIL_SIGNATURE="$(printf "%s\\n---\\n%s" "$(git diff --stat HEAD)" "$(printf "%s" "$FAIL_SUMMARY" | grep -E '(FAIL|AssertionError|Error:)' || true)")"
+    # Breaker 2: Oscillation (Ping-Pong) Detection via SHA-256 signature
+    FAIL_LINES="$(printf "%s\\n" "$FAIL_SUMMARY" | grep -E '(FAIL|FAILED|AssertionError|Error:)' || true)"
+    FAIL_SIGNATURE="$(printf "%s\\n---\\n%s" "$(git diff HEAD)" "$FAIL_LINES")"
     STATE_HASH="$(sha256_str "$FAIL_SIGNATURE")"
 
-    for prev_hash in "\${SEEN_HASHES[@]:-}"; do
-      if [[ "$prev_hash" == "$STATE_HASH" ]]; then
-        trigger_escalation "Oscillation (Ping-Pong Loop) Detected [hash=\${STATE_HASH:0:12}]" "$FAIL_SUMMARY"
-      fi
-    done
-    SEEN_HASHES+=("$STATE_HASH")
+    if [[ -n "$SEEN_HASHES" ]] && printf "%s\\n" "$SEEN_HASHES" | grep -Fxq "$STATE_HASH"; then
+      trigger_escalation "Oscillation (Ping-Pong Loop) Detected [hash=\${STATE_HASH:0:12}]" "$FAIL_SUMMARY"
+    fi
+    SEEN_HASHES+="\${STATE_HASH}"$'\n'
 
     printf "## Iteration %d verify.sh Failure\\n%s\\n" "$attempt" "$FAIL_SUMMARY" > "$FEEDBACK_FILE"
     (( attempt++ ))
@@ -1208,6 +1291,7 @@ EOF
 
   # Independent Verifier Session (Chat history isolated)
   VERIFIER_PROMPT="$(cat <<EOF
+[ROLE: VERIFIER]
 $(cat prompts/verifier-system.md)
 
 ## [SPEC]
@@ -1218,18 +1302,27 @@ $(git diff HEAD)
 EOF
 )"
   rm -f "$VERIFY_LOG"
-  REVIEW_OUT="$(run_with_timeout "$ITER_TIMEOUT_SEC" $AGENT_CMD "$VERIFIER_PROMPT")"
-  VERDICT="$(printf "%s\\n" "$REVIEW_OUT" | grep -E '^STATUS:' | head -n 1 || true)"
+
+  set +e
+  REVIEW_OUT="$(AGENT_ROLE="verifier" ITERATION="$attempt" run_with_timeout "$ITER_TIMEOUT_SEC" $AGENT_CMD "$VERIFIER_PROMPT")"
+  verifier_rc=$?
+  set -e
+  if [[ $verifier_rc -eq 124 || $verifier_rc -eq 142 ]]; then
+    trigger_escalation "Verifier Timeout (\${ITER_TIMEOUT_SEC}s exceeded)" "Verifier session timed out."
+  fi
+
+  VERDICT="$(printf "%s\\n" "$REVIEW_OUT" | grep -E '^STATUS:' | head -n 1 | tr -d '\\r' || true)"
 
   if [[ "$VERDICT" == "STATUS: APPROVED" ]]; then
-    while IFS= read -r f; do
-      [[ -n "$f" ]] && git add "$f"
-    done < <(git status --porcelain | awk '{print $2}' | grep -E "$SCOPE_REGEX" || true)
-    git commit -m "feat(\${TASK_ID}): verified by 3-gate harness and independent verifier"
-    if [[ -f "\${STATE_DIR}/TASKS.md" ]]; then
-      sed -i.bak -E "/\\|\\s*\\*\\*\${TASK_ID}\\*\\*\\s*\\||\\|\\s*\${TASK_ID}\\s*\\|/s/(TODO|IN_PROGRESS)/DONE/" "\${STATE_DIR}/TASKS.md" || true
-      rm -f "\${STATE_DIR}/TASKS.md.bak"
+    SCOPED_FILES="$(git status --porcelain -uall | sed 's/^...//' | grep -E "$SCOPE_REGEX" || true)"
+    if [[ -n "$SCOPED_FILES" ]]; then
+      while IFS= read -r f; do
+        [[ -n "$f" ]] && git add -- "$f"
+      done <<< "$SCOPED_FILES"
     fi
+    update_task_status "$TASK_ID" "DONE"
+    [[ -f "\${STATE_DIR}/TASKS.md" ]] && git add -- "\${STATE_DIR}/TASKS.md"
+    git commit -m "feat(\${TASK_ID}): verified by 3-gate harness and independent verifier"
     rm -f "$FEEDBACK_FILE"
     echo "✅ Task \${TASK_ID} COMPLETED & COMMITTED on iteration \${attempt}!"
     exit 0
@@ -1237,12 +1330,10 @@ EOF
 
   # Verifier 差し戻しもピンポン検知対象に含める
   REV_HASH="$(sha256_str "$REVIEW_OUT")"
-  for prev_hash in "\${SEEN_HASHES[@]:-}"; do
-    if [[ "$prev_hash" == "$REV_HASH" ]]; then
-      trigger_escalation "Verifier Feedback Oscillation Detected" "$REVIEW_OUT"
-    fi
-  done
-  SEEN_HASHES+=("$REV_HASH")
+  if [[ -n "$SEEN_HASHES" ]] && printf "%s\\n" "$SEEN_HASHES" | grep -Fxq "$REV_HASH"; then
+    trigger_escalation "Verifier Feedback Oscillation Detected" "$REVIEW_OUT"
+  fi
+  SEEN_HASHES+="\${REV_HASH}"$'\n'
 
   printf "## Iteration %d Verifier Changes Requested\\n%s\\n" "$attempt" "$REVIEW_OUT" > "$FEEDBACK_FILE"
   (( attempt++ ))
