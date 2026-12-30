@@ -6,6 +6,7 @@
   <title>AMD-Pro 教材＆模擬検定｜自律型マルチエージェントAI駆動開発</title>
   <meta name="description" content="複数セッション・複数AIエージェント間でのコンテキスト共有、目的設計(SPEC)、タスクDAG分解、Git Worktree並列協業、自律ループ＆サーキットブレーカーを体系的に学び、100点満点の模擬検定とスターターキットで実務導入できるWebアプリ。">
   <meta name="theme-color" content="#0f172a">
+  <script>(function(){try{var s=localStorage.getItem("mm-theme");document.documentElement.dataset.theme=(s==="light"||s==="dark")?s:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){document.documentElement.dataset.theme="light";}})();</script>
 
   <link rel="canonical" href="https://hayasakis.github.io/amd-pro-webapp/">
 
@@ -37,11 +38,15 @@
     <div class="header-inner">
       <div class="header-top">
         <div>
-          <div class="brand-badge">AMD-Pro Certification &amp; Practitioner Kit</div>
+          <div class="header-badge-row">
+            <div class="brand-badge">AMD-Pro Certification &amp; Practitioner Kit</div>
+            <a href="https://mokumoku.ipfde.com/library" class="mokumoku-back-pill no-print">← AI×知財 もくもく会 教材一覧</a>
+          </div>
           <h1 class="site-title">自律型マルチエージェント開発 実践教材＆模擬検定</h1>
           <p class="site-subtitle">複数セッション・並列エージェント協業・目的設計・タスクDAG・自律ループ＆ガードレール体系</p>
         </div>
         <div class="header-actions no-print">
+          <button type="button" id="btn-toggle-theme" class="btn-ghost-dark" title="ライト／ダーク表示を切り替えます">明暗切替</button>
           <button type="button" id="btn-toggle-hero" class="btn-ghost-dark" title="はじめての方向け3ステップガイドを表示/非表示">導入ガイド</button>
           <button type="button" id="btn-retake-exam" class="btn-ghost-dark" title="カリキュラムの読了進捗は残し、検定の回答と採点のみリセットします">検定のみ再受験</button>
           <button type="button" id="btn-reset-all" class="btn-ghost-dark" title="読了履歴・回答・記述内容をすべて初期状態に戻します">全初期化</button>
@@ -283,8 +288,17 @@
 
   <footer class="site-footer no-print">
     <div class="footer-inner">
-      <span><strong>AMD-Pro</strong> — Autonomous Multi-agent Development Curriculum &amp; Mock Certification</span>
-      <span>進捗・解答はすべてブラウザローカル（localStorage）に保存され、外部サーバーへは一切送信されません。</span>
+      <div class="footer-links-row">
+        <strong>関連教材・コミュニティ（AI×知財 もくもく会）：</strong>
+        <a href="https://mokumoku.ipfde.com/library">教材を探す（ライブラリ）</a>
+        <a href="https://mokumoku.ipfde.com/docs/tools-build.html">知財ツールの手引き（X: 自分で組む）</a>
+        <a href="https://mokumoku.ipfde.com/docs/cli-headless-basics.html">前提連載：CLIとヘッドレスAI（-p）の裏側（全5回）</a>
+        <a href="https://github.com/hayasakis/amd-pro-webapp" target="_blank" rel="noopener">GitHub リポジトリ</a>
+      </div>
+      <div class="flex-between">
+        <span><strong>AMD-Pro</strong> — Autonomous Multi-agent Development Curriculum &amp; Mock Certification</span>
+        <span>進捗・解答はすべてブラウザローカル（localStorage）に保存され、外部サーバーへは一切送信されません。</span>
+      </div>
     </div>
   </footer>
 

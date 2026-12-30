@@ -1555,6 +1555,25 @@
       });
     });
 
+    // Theme toggle (synced with mokumoku.ipfde.com 'mm-theme' key)
+    var btnToggleTheme = document.getElementById("btn-toggle-theme");
+    function updateThemeBtnLabel() {
+      if (!btnToggleTheme) return;
+      var curTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      btnToggleTheme.textContent = curTheme === "dark" ? "ライト表示" : "ダーク表示";
+    }
+    if (btnToggleTheme) {
+      updateThemeBtnLabel();
+      btnToggleTheme.addEventListener("click", function () {
+        var nextTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", nextTheme);
+        try {
+          localStorage.setItem("mm-theme", nextTheme);
+        } catch (e) {}
+        updateThemeBtnLabel();
+      });
+    }
+
     // Onboarding Hero toggle & 3-step direct actions
     var btnToggleHero = document.getElementById("btn-toggle-hero");
     if (btnToggleHero) {
