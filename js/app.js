@@ -16,6 +16,8 @@
     currSubTab: "chapters",
     activeChapter: 1,
     completedChapters: {},
+    currAdoptChecks: {}, // { "1_0": true, ... }
+    currQuickAnswers: {}, // { ch1_qc1: "B", ... }
     activeFileIndex: 0,
 
     mcqMode: "single", // "single" | "list"
@@ -286,6 +288,198 @@
     var isDone = !!state.completedChapters[ch.num];
     var badgeClass = "badge-" + ch.pillarId;
 
+    // Deep-dive paragraphs
+    var deepDiveHtml = "";
+    if (ch.deepDive && ch.deepDive.length) {
+      deepDiveHtml =
+        '<div class="chapter-block">' +
+        "<h4>📖 実践アーキテクチャ解説（なぜ破綻し、どう構造で防ぐか）</h4>" +
+        '<div class="deep-dive-box">' +
+        ch.deepDive
+          .map(function (p) {
+            return "<p>" + escapeHtml(p) + "</p>";
+          })
+          .join("") +
+        "</div>" +
+        "</div>";
+    }
+
+    // Complete copyable artifacts (or fallback codeExample)
+    var artifactsHtml = "";
+    if (ch.artifacts && ch.artifacts.length) {
+      artifactsHtml =
+        '<div class="chapter-block">' +
+        "<h4>💻 実践スクリプト・制御ファイル完全実装（コピペ利用可）</h4>" +
+        ch.artifacts
+          .map(function (art, aIdx) {
+            return (
+              '<div class="artifact-card">' +
+              '<div class="artifact-header">' +
+              '<div class="artifact-title-group">' +
+              '<span class="mono artifact-filename">' +
+              escapeHtml(art.filename) +
+              "</span>" +
+              '<span class="artifact-badge">' +
+              escapeHtml(art.badge) +
+              "</span>" +
+              "</div>" +
+              '<button type="button" class="btn-copy-code" data-copy-artifact="' +
+              ch.num +
+              ":" +
+              aIdx +
+              '">📋 コピー</button>' +
+              "</div>" +
+              '<div class="artifact-desc">' +
+              escapeHtml(art.description) +
+              "</div>" +
+              "<pre><code>" +
+              escapeHtml(art.code) +
+              "</code></pre>" +
+              "</div>"
+            );
+          })
+          .join("") +
+        "</div>";
+    } else if (ch.codeExample) {
+      artifactsHtml =
+        '<div class="chapter-block">' +
+        "<h4>📄 ファイル設計・プロンプト／ルール断片</h4>" +
+        "<pre><code>" +
+        escapeHtml(ch.codeExample) +
+        "</code></pre>" +
+        "</div>";
+    }
+
+    // Hands-on steps
+    var handsOnInner = "";
+    if (ch.handsOnSteps && ch.handsOnSteps.length) {
+      handsOnInner =
+        '<ol class="handson-steps">' +
+        ch.handsOnSteps
+          .map(function (step) {
+            return "<li>" + escapeHtml(step) + "</li>";
+          })
+          .join("") +
+        "</ol>";
+    } else {
+      handsOnInner = escapeHtml(ch.handsOn || "");
+    }
+
+    // Practical Adoption Checklist
+    var adoptionHtml = "";
+    if (ch.adoptionChecklist && ch.adoptionChecklist.length) {
+      state.currAdoptChecks = state.currAdoptChecks || {};
+      var checkedCount = 0;
+      var adoptItems = ch.adoptionChecklist
+        .map(function (text, idx) {
+          var key = ch.num + "_" + idx;
+          var checked = !!state.currAdoptChecks[key];
+          if (checked) checkedCount += 1;
+          return (
+            '<label class="checklist-item ' +
+            (checked ? "checked" : "") +
+            '">' +
+            '<input type="checkbox" data-curr-adopt="' +
+            key +
+            '" ' +
+            (checked ? "checked" : "") +
+            ">" +
+            "<span>" +
+            escapeHtml(text) +
+            "</span>" +
+            "</label>"
+          );
+        })
+        .join("");
+
+      adoptionHtml =
+        '<div class="chapter-block">' +
+        '<div class="flex-between" style="margin-bottom:0.45rem;">' +
+        '<h4 style="margin:0;">✅ 実務導入セルフチェックリスト</h4>' +
+        '<span class="badge ' +
+        (checkedCount === ch.adoptionChecklist.length ? "badge-done" : "badge-p2") +
+        '">導入達成 ' +
+        checkedCount +
+        " / " +
+        ch.adoptionChecklist.length +
+        "</span>" +
+        "</div>" +
+        '<div class="adoption-box">' +
+        adoptItems +
+        "</div>" +
+        "</div>";
+    }
+
+    // Quick Comprehension Mini-Quizzes (1-2 questions)
+    var quickCheckHtml = "";
+    if (ch.quickChecks && ch.quickChecks.length) {
+      state.currQuickAnswers = state.currQuickAnswers || {};
+      var qcCards = ch.quickChecks
+        .map(function (qc, qIdx) {
+          var picked = state.currQuickAnswers[qc.id] || "";
+          var optBtns = qc.options
+            .map(function (opt) {
+              var cls = ["qc-opt-btn"];
+              if (picked) {
+                if (opt.key === qc.correct) cls.push("qc-correct");
+                else if (opt.key === picked && picked !== qc.correct) cls.push("qc-wrong");
+              }
+              return (
+                '<button type="button" class="' +
+                cls.join(" ") +
+                '" data-qc-id="' +
+                qc.id +
+                '" data-qc-opt="' +
+                opt.key +
+                '">' +
+                "<strong>" +
+                opt.key +
+                ".</strong>" +
+                "<span>" +
+                escapeHtml(opt.text) +
+                "</span>" +
+                "</button>"
+              );
+            })
+            .join("");
+
+          var fb = "";
+          if (picked) {
+            var isRight = picked === qc.correct;
+            fb =
+              '<div class="qc-feedback">' +
+              "<strong>" +
+              (isRight ? "✅ 正解！" : "❌ 再確認（正解は " + qc.correct + "）") +
+              "</strong> " +
+              escapeHtml(qc.explanation) +
+              "</div>";
+          }
+
+          return (
+            '<div class="quickcheck-card">' +
+            '<p class="qc-question">Q' +
+            (qIdx + 1) +
+            ". " +
+            escapeHtml(qc.question) +
+            "</p>" +
+            '<div class="qc-options">' +
+            optBtns +
+            "</div>" +
+            fb +
+            "</div>"
+          );
+        })
+        .join("");
+
+      quickCheckHtml =
+        '<div class="chapter-block">' +
+        "<h4>💡 理解度クイックチェック（タップで即時判定）</h4>" +
+        '<div class="quickcheck-grid">' +
+        qcCards +
+        "</div>" +
+        "</div>";
+    }
+
     var detailHtml =
       '<div class="chapter-detail-header">' +
       '<div class="flex-between">' +
@@ -298,6 +492,7 @@
       "</div>" +
       '<h3 class="chapter-detail-title">' + escapeHtml(ch.title) + "</h3>" +
       "</div>" +
+      deepDiveHtml +
       '<div class="chapter-block">' +
       "<h4>🎯 学習目標（受講後にできるようになること）</h4>" +
       '<ul class="clean-list">' +
@@ -324,13 +519,10 @@
         .join("") +
       "</div>" +
       "</div>" +
+      artifactsHtml +
       '<div class="chapter-block">' +
-      "<h4>📄 ファイル設計・プロンプト／ルール断片</h4>" +
-      "<pre><code>" + escapeHtml(ch.codeExample) + "</code></pre>" +
-      "</div>" +
-      '<div class="chapter-block">' +
-      "<h4>🛠️ ハンズオン課題（成果物）</h4>" +
-      '<div class="handson-box">' + escapeHtml(ch.handsOn) + "</div>" +
+      "<h4>🛠️ 実践ハンズオン手順（手を動かして検証するステップ）</h4>" +
+      '<div class="handson-box">' + handsOnInner + "</div>" +
       "</div>" +
       '<div class="chapter-block">' +
       "<h4>⚠️ よくある失敗パターン（アンチパターン）</h4>" +
@@ -348,6 +540,8 @@
         .join("") +
       "</div>" +
       "</div>" +
+      adoptionHtml +
+      quickCheckHtml +
       '<div class="flex-between" style="padding-top:0.75rem; border-top:1px solid var(--border-light);">' +
       (ch.num > 1
         ? '<button type="button" class="btn btn-secondary" data-ch-jump="' +
@@ -1244,6 +1438,37 @@
         return;
       }
 
+      // Copy single chapter artifact code block
+      var copyArtBtn = target.closest("[data-copy-artifact]");
+      if (copyArtBtn) {
+        var parts = copyArtBtn.getAttribute("data-copy-artifact").split(":");
+        var chNum = Number(parts[0]);
+        var artIdx = Number(parts[1]);
+        var foundCh = window.AMD_PRO.curriculum.chapters.find(function (c) {
+          return c.num === chNum;
+        });
+        var artObj = foundCh && foundCh.artifacts && foundCh.artifacts[artIdx];
+        if (artObj) {
+          window.AMD_PRO.toolkit.copyTextToClipboard(
+            artObj.code,
+            "✓ " + artObj.filename + " をクリップボードにコピーしました"
+          );
+        }
+        return;
+      }
+
+      // Quick Check Mini-Quiz option click
+      var qcBtn = target.closest("[data-qc-id]");
+      if (qcBtn) {
+        var qcId = qcBtn.getAttribute("data-qc-id");
+        var qcOpt = qcBtn.getAttribute("data-qc-opt");
+        state.currQuickAnswers = state.currQuickAnswers || {};
+        state.currQuickAnswers[qcId] = qcOpt;
+        saveState();
+        renderChapterSection();
+        return;
+      }
+
       // Chapter selection
       var chBtn = target.closest("[data-ch-num]");
       if (chBtn) {
@@ -1478,6 +1703,16 @@
         saveState();
         renderMcq();
         renderHeaderStrip();
+        return;
+      }
+
+      // Curriculum Practical Adoption Checklist checkbox
+      if (target.matches("input[type='checkbox'][data-curr-adopt]")) {
+        var adoptKey = target.getAttribute("data-curr-adopt");
+        state.currAdoptChecks = state.currAdoptChecks || {};
+        state.currAdoptChecks[adoptKey] = target.checked;
+        saveState();
+        renderChapterSection();
         return;
       }
 

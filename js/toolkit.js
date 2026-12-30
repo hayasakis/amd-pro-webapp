@@ -148,44 +148,60 @@ window.AMD_PRO = window.AMD_PRO || {};
       executable: true,
       content: `#!/usr/bin/env bash
 # ==============================================================================
-# AMD-Pro Deterministic Verification Harness (READ-ONLY for Generator Agents)
+# AMD-Pro 3-Gate Deterministic Verification Harness (READ-ONLY for Generators)
+# Usage: BASELINE_TESTS=0 ./scripts/verify.sh [optional-test-filter]
 # ==============================================================================
 set -euo pipefail
 
-echo "[1/4] Checking protected files against unauthorized modification..."
+BASE_REF="\${BASE_REF:-HEAD}"
+BASELINE_TESTS="\${BASELINE_TESTS:-0}"
+TEST_FILTER="\${1:-}"
+
+echo "[Gate 1/3] Checking protected files against unauthorized modification..."
 PROTECTED_REGEX='^(docs/specs/|scripts/verify\\.sh|\\.eslintrc|biome\\.json|tsconfig\\.json|\\.github/)'
-if git diff --name-only HEAD 2>/dev/null | grep -E "$PROTECTED_REGEX" >/dev/null; then
-  echo "ERROR: Protected path modified! Revert unauthorized changes to specs/harness/config." >&2
+MODIFIED="$(git diff --name-only "$BASE_REF" 2>/dev/null || true)"
+STAGED="$(git diff --cached --name-only 2>/dev/null || true)"
+ALL_CHANGED="$(printf "%s\\n%s" "$MODIFIED" "$STAGED" | sort -u | sed '/^$/d')"
+
+if printf "%s\\n" "$ALL_CHANGED" | grep -E "$PROTECTED_REGEX" >/dev/null 2>&1; then
+  echo "ERROR [Gate 1]: Protected path modified! Revert unauthorized changes:" >&2
+  printf "%s\\n" "$ALL_CHANGED" | grep -E "$PROTECTED_REGEX" >&2
   exit 1
 fi
 
-echo "[2/4] Checking diff for reward-hacking / test tampering directives..."
-TAMPER_REGEX='^\\+.*(\\.skip\\(|\\.only\\(|@ts-ignore|@ts-expect-error|eslint-disable)'
-if git diff HEAD 2>/dev/null | grep -E "$TAMPER_REGEX" >/dev/null; then
-  echo "ERROR: Test skip or linter suppression directive detected in git diff!" >&2
+echo "[Gate 2/3] Checking diff for reward-hacking / test tampering directives..."
+TAMPER_REGEX='^\\+[^+].*(\\.skip\\s*\\(|\\.only\\s*\\(|@ts-ignore|@ts-expect-error|eslint-disable|biome-ignore)'
+if git diff "$BASE_REF" 2>/dev/null | grep -E "$TAMPER_REGEX" >/dev/null 2>&1; then
+  echo "ERROR [Gate 2]: Test skip or linter suppression directive detected in git diff!" >&2
   exit 1
 fi
 
-echo "[3/4] Optional scope boundary check (when ALLOWED_SCOPE_REGEX is set)..."
-if [[ -n "\${ALLOWED_SCOPE_REGEX:-}" ]]; then
-  VIOLATIONS=$(git diff --name-only HEAD 2>/dev/null | grep -Ev "$ALLOWED_SCOPE_REGEX" || true)
-  if [[ -n "$VIOLATIONS" ]]; then
-    echo "ERROR: Path ownership violation! Files outside allowed scope:" >&2
-    echo "$VIOLATIONS" >&2
+if [[ -d "test" || -d "src" ]]; then
+  CURRENT_TESTS="$(grep -rnE '\\b(it|test)\\s*\\(' test src 2>/dev/null | wc -l | tr -d ' ')"
+  if (( CURRENT_TESTS < BASELINE_TESTS )); then
+    echo "ERROR [Gate 2]: Test count dropped! Baseline=\${BASELINE_TESTS}, Current=\${CURRENT_TESTS}" >&2
     exit 1
   fi
 fi
 
-echo "[4/4] Running typecheck, linter, and test suite..."
+echo "[Gate 3/3] Optional scope boundary & deterministic quality checks..."
+if [[ -n "\${ALLOWED_SCOPE_REGEX:-}" ]] && [[ -x "./scripts/check-scope.sh" ]]; then
+  ./scripts/check-scope.sh "$ALLOWED_SCOPE_REGEX" "$BASE_REF"
+fi
+
 if [[ -f "package.json" ]]; then
   npm run typecheck --if-present
   npm run lint --if-present
-  npm test
+  if [[ -n "$TEST_FILTER" ]]; then
+    npm test -- "$TEST_FILTER"
+  else
+    npm test
+  fi
 else
   echo "NOTE: Configure project-specific typecheck/lint/test commands in scripts/verify.sh."
 fi
 
-echo "VERIFY HARNESS PASSED (exit 0)"
+echo "ALL 3 VERIFICATION GATES PASSED (exit 0)"
 `
     }
   ];
