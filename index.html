@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AMD-Pro 教材＆模擬検定Webアプリ｜マルチエージェントAI駆動開発</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Top Site Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div>
+          <div class="brand-badge">AMD-Pro Certification &amp; Curriculum</div>
+          <h1 class="site-title">自律型マルチエージェント開発 実践教材＆模擬検定</h1>
+          <p class="site-subtitle">複数セッション・並列エージェント協業・目的設計・タスクDAG・自律ループ＆ガードレール体系</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-reset-all" class="btn-ghost-dark" title="回答と学習履歴を初期状態に戻します">データ初期化</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sticky Navigation & Live 100-pt Score Strip -->
+  <div class="sticky-nav-wrap">
+    <div class="nav-inner">
+      <nav class="main-tabs" aria-label="メインモード切替">
+        <button type="button" class="tab-btn active" data-view="curriculum">
+          <span>1. カリキュラム</span>
+          <span class="tab-sub" id="nav-sub-curr">全6回・構成</span>
+        </button>
+        <button type="button" class="tab-btn" data-view="mcq">
+          <span>2. 選択式10問</span>
+          <span class="tab-sub" id="nav-sub-mcq">0 / 40点</span>
+        </button>
+        <button type="button" class="tab-btn" data-view="practical">
+          <span>3. ケース＆実技</span>
+          <span class="tab-sub" id="nav-sub-prac">0 / 60点</span>
+        </button>
+        <button type="button" class="tab-btn" data-view="dashboard">
+          <span>4. 総合判定</span>
+          <span class="tab-sub" id="nav-sub-total">0 / 100点</span>
+        </button>
+      </nav>
+
+      <div class="live-score-strip" aria-live="polite">
+        <div class="score-pills">
+          <span class="score-pill">選択 <strong id="strip-mcq">0</strong>/40</span>
+          <span class="score-pill">ケース <strong id="strip-case">0</strong>/30</span>
+          <span class="score-pill">実技 <strong id="strip-prac">0</strong>/30</span>
+          <span class="score-pill">総合 <strong id="strip-total">0</strong>/100</span>
+        </div>
+        <span id="strip-verdict" class="verdict-chip pending">受験中</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="app-main">
+
+    <!-- ================================================================
+         VIEW 1: CURRICULUM (全6回カリキュラム・標準ファイル構成・アンチパターン対比)
+         ================================================================ -->
+    <section id="view-curriculum" class="view-panel active" aria-label="カリキュラム編">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">コアテーマ4本柱と学習進捗</h2>
+            <p class="section-desc">特定の単一ツールに依存せず、どのAIエージェントでも通用する普遍的なファイル運用と自律制御原則を学びます。</p>
+          </div>
+          <div id="curriculum-progress-badge" class="badge badge-p1">読了 0 / 6 回</div>
+        </div>
+        <div class="progress-bar-track" aria-hidden="true">
+          <div id="curriculum-progress-bar" class="progress-bar-fill" style="width: 0%;"></div>
+        </div>
+        <div id="pillars-overview-grid" class="pillars-grid"></div>
+      </div>
+
+      <!-- Curriculum Sub-navigation -->
+      <div class="sub-tabs" role="tablist" aria-label="カリキュラム表示切替">
+        <button type="button" class="sub-tab-btn active" data-curr-tab="chapters">全6回 講座カリキュラム</button>
+        <button type="button" class="sub-tab-btn" data-curr-tab="explorer">リファレンスファイル構成（SSOT）</button>
+        <button type="button" class="sub-tab-btn" data-curr-tab="antipatterns">アンチパターン対比表＆出題比率</button>
+      </div>
+
+      <!-- Sub-view 1A: 6 Chapters -->
+      <div id="curr-panel-chapters" class="curr-subpanel">
+        <div class="chapter-Layout">
+          <div id="chapter-nav-list" class="chapter-nav-list" aria-label="回次選択"></div>
+          <div id="chapter-detail-card" class="card" style="margin-bottom:0;"></div>
+        </div>
+      </div>
+
+      <!-- Sub-view 1B: Interactive Reference File Explorer -->
+      <div id="curr-panel-explorer" class="curr-subpanel" style="display:none;">
+        <div class="card">
+          <div class="section-header">
+            <div>
+              <h3 class="section-title">リポジトリ標準構成（クリックで設計意図と記載例を表示）</h3>
+              <p class="section-desc">チャット履歴ではなくリポジトリ（Markdown + Git）を Single Source of Truth にする標準ファイル群です。</p>
+            </div>
+          </div>
+          <div class="explorer-grid">
+            <div id="file-tree-list" class="file-tree-list"></div>
+            <div id="file-inspector" class="file-inspector"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-view 1C: Anti-pattern Comparison Table & Blueprint -->
+      <div id="curr-panel-antipatterns" class="curr-subpanel" style="display:none;">
+        <div class="card">
+          <h3 class="section-title" style="margin-bottom:0.35rem;">よくある失敗（アンチパターン）vs 構造的解決策 対比表</h3>
+          <p class="section-desc" style="margin-bottom:0.9rem;">精神論プロンプトではなく、ファイル分離・契約・権限境界・外部オーケストレーションで解決します。</p>
+          <table class="resp-table">
+            <thead>
+              <tr>
+                <th style="width:15%;">領域</th>
+                <th style="width:28%;">アンチパターン（失敗運用）</th>
+                <th style="width:27%;">引き起こされる症状</th>
+                <th style="width:30%;">構造的ベストプラクティス</th>
+              </tr>
+            </thead>
+            <tbody id="antipattern-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title" style="margin-bottom:0.35rem;">AMD-Pro 検定試験ブループリント（出題比率・合格基準）</h3>
+          <p class="section-desc" style="margin-bottom:0.9rem;">合格基準：①総合75点以上/100点、②実技18点(60%)以上/30点、③クリティカル欠陥0件（すべて充足で合格）</p>
+          <table class="resp-table">
+            <thead>
+              <tr>
+                <th>コアテーマ（4本柱）</th>
+                <th>対応回</th>
+                <th>選択式 (40点)</th>
+                <th>ケース記述 (30点)</th>
+                <th>実技課題 (30点)</th>
+                <th>配点合計</th>
+              </tr>
+            </thead>
+            <tbody id="blueprint-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 2: MULTIPLE CHOICE QUIZ (選択式10問・40点満点)
+         ================================================================ -->
+    <section id="view-mcq" class="view-panel" aria-label="選択式10問モード">
+      <div class="card">
+        <div class="quiz-toolbar">
+          <div>
+            <h2 class="section-title">知識・判断問題（選択式 全10問 ／ 各4点 ＝ 40点満点）</h2>
+            <p class="section-desc">実務トラブルに対して最適なアーキテクチャ設計を選ぶシナリオ問題です。</p>
+          </div>
+          <div class="mode-toggle-group" role="group" aria-label="問題表示形式">
+            <button type="button" class="mode-toggle-btn active" data-mcq-mode="single">1問ずつ表示</button>
+            <button type="button" class="mode-toggle-btn" data-mcq-mode="list">全10問一覧</button>
+          </div>
+        </div>
+
+        <div id="mcq-result-banner" style="display:none;"></div>
+
+        <div id="mcq-stepper" class="q-stepper" aria-label="問題番号ジャンプ"></div>
+
+        <div class="flex-between" style="margin-top:0.5rem;">
+          <span id="mcq-answered-count" style="font-size:0.84rem; color:var(--text-muted); font-weight:600;">回答済み: 0 / 10 問</span>
+          <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+            <button type="button" id="btn-grade-mcq" class="btn btn-primary">採点して解説を表示</button>
+            <button type="button" id="btn-reset-mcq" class="btn btn-secondary">選択をクリア</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mcq-questions-container"></div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 3: CASE STUDY & PRACTICAL (ケース記述30点 ＋ 実技課題30点)
+         ================================================================ -->
+    <section id="view-practical" class="view-panel" aria-label="ケース記述＆実技モード">
+      <div class="sub-tabs" role="tablist" aria-label="記述・実技切替">
+        <button type="button" class="sub-tab-btn active" data-prac-tab="cases">ケーススタディ記述式（2問・30点）</button>
+        <button type="button" class="sub-tab-btn" data-prac-tab="handson">実技検定課題（制御設計4点・30点＋足切り判定）</button>
+      </div>
+
+      <!-- Sub-view 3A: Case Studies (15 pts x 2 = 30 pts) -->
+      <div id="prac-panel-cases">
+        <div id="cases-container"></div>
+      </div>
+
+      <!-- Sub-view 3B: Practical Assessment (30 pts + Critical Defect Gate) -->
+      <div id="prac-panel-handson" style="display:none;">
+        <div id="practical-container"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 4: TOTAL 100-PT DASHBOARD (総合100点判定・弱点診断)
+         ================================================================ -->
+    <section id="view-dashboard" class="view-panel" aria-label="総合100点判定">
+      <div id="dashboard-container"></div>
+    </section>
+
+  </main>
+
+  <script src="js/data-curriculum.js" defer></script>
+  <script src="js/data-exam.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
