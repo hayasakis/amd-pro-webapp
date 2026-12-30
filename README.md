@@ -1,50 +1,87 @@
-# AMD-Pro 教材＆模擬検定Webアプリ
+# AMD-Pro：自律型マルチエージェント開発 実践教材＆模擬検定Webアプリ
 
-「複数セッション・複数AIエージェント間でのコンテキスト共有、協業、目的設計、開発計画、自律ループ開発」を体系的に学習し、100点満点の模擬検定（選択式10問・ケース記述2問・実技設計1問）を受験できる静的Webアプリです。
+「複数セッション・複数AIエージェント間でのコンテキスト共有、協業、目的設計、開発計画、自律ループ開発」を体系的に独習し、**100点満点の模擬検定**と**即導入可能なスターターキット（`.zip`）**で実務へ展開できるビルド不要の静的Webアプリケーションです。
 
-## 主な機能
+---
 
-1. **カリキュラム編（全6回・SSOT構成インスペクタ・アンチパターン対比表）**
-   - 全6回の学習目標・主要概念・ファイル断片・ハンズオン課題・失敗パターンと読了進捗トラッキング
-   - リファレンスファイル構成（8ファイル）のインタラクティブ解説
-   - **スターターキットZIP選択ダウンロード＆一括コピー（3分導入ガイド `README.md` 同梱）**：
-     - **フルキット（全10種：`amd-pro-full-kit.zip`）**：解凍後3分で導入できるクイックスタート＆各CLI（Claude Code / Codex / Gemini CLI）接続レシピ付き `README.md`、基本5種（`AGENTS.md`, `docs/specs/SPEC-template.md`, `state/TASKS.md`, `state/HANDOFF.md`, `scripts/verify.sh`）、および応用4種（`scripts/check-scope.sh`, `scripts/parallel-worktree.sh`, `scripts/run-loop.sh`, `prompts/verifier-system.md`）を実行権限（`0755`）付きで一括収録。
-     - **最小構成キット（全6種：`amd-pro-minimal-kit.zip`）**：導入ガイド `README.md` ＋軽量導入向けのコア5ファイル構成。
-2. **選択式10問モード（40点満点）**
-   - 1問ずつ表示／全10問一覧表示の切替、自動採点、全選択肢の正誤理由解説
-3. **ケース記述（30点）＆実技検定課題（30点＋足切りゲート）**
-   - 記述エディタ（自動保存）、模範解答トグル、ルーブリック＆クリティカル欠陥チェックによる自己評価
-   - **独立Verifier AI採点プロンプト生成**：受験者の解答と厳格な採点ルーブリック・足切り基準を束ね、別セッションのAI（Claude / ChatGPT / CLI）にワンクリックで貼り付けて客観採点させる機能
-4. **総合判定ダッシュボード（100点満点）**
-   - 3ゲート合否判定（総合75点以上・実技18点以上・クリティカル欠陥0件）と4本柱別習熟度メーター
+## 主な特徴
 
-## ファイル構成
+1. **初回3秒で全体像が掴める3ステップ導入フロー**
+   - `STEP 1: 学ぶ（全6回実践テキスト）` → `STEP 2: 手元に導入（スターターキットZIP）` → `STEP 3: 実力を測る（100点模擬検定）` の直行ナビゲーションを搭載。
+2. **カリキュラム編（全6回・実践テキスト水準）**
+   - **完全収録スクリプト**：3層ゲート検証ハーネス `verify.sh`、Dead Ends蒸留済み `HANDOFF.md`、ダイヤモンド型DAG `TASKS.md`、編集境界強制 `check-scope.sh`、ポート/テストDB分離対応 `parallel-worktree.sh`、SHA-256ピンポン振動検知＆多層サーキットブレーカー搭載 `run-loop.sh` を収録（macOS Bash 3.2 / BSD環境および Linux Bash 4+ / GNU環境の双方で実動作E2E検証済み）。
+   - 各章末に**実務導入セルフチェックリスト**と**理解度クイックチェック（即時判定ミニクイズ）**を搭載。
+3. **スターターキットZIP生成＆一括コピー（外部ライブラリ不要）**
+   - **フルキット（全10種：`amd-pro-full-kit.zip`）**：3分導入ガイド `README.md`（Claude Code / Codex / Gemini CLI 接続レシピ＋Read-Only Verifier 分岐アダプタ例付き）＋コア5種＋応用スクリプト4種を実行権限（`0755`）付きでブラウザ内生成。
+   - **最小構成キット（全6種：`amd-pro-minimal-kit.zip`）**：導入ガイド `README.md` ＋軽量導入向けコア5ファイル。
+4. **100点満点 AMD-Pro 模擬検定 ＆ 独立Verifier AI採点連携**
+   - **選択式10問（40点）**：1問ずつ／全問一覧切替、実務アンチパターン選択肢それぞれの正誤理由解説。
+   - **ケース記述2問（30点）＆実技設計課題（30点＋3大クリティカル欠陥足切りゲート）**：解答エディタ・模範解答照合に加え、**「🤖 独立Verifier AI採点プロンプト生成」**により別セッションのAIにワンクリックで客観監査させられます。
+   - **合格認定証＆印刷/PDF出力**：合格基準（総合75点以上・実技18点以上・クリティカル欠陥0件）達成時に宛名入り認定証を発行し、`@media print` 専用レイアウトで綺麗にPDF保存できます。
+5. **プライバシー保護・状態永続化・レスポンシブ＆アクセシビリティ**
+   - 読了状態・途中解答・採点スコア・選択タブはすべてブラウザ内 `localStorage` に自動保存（外部通信ゼロ）。「学習進捗を残して検定のみ再受験」と「全初期化」の2段階リセットに対応。
+   - WAI-ARIA `tablist`（左右矢印キー移動）・スキップリンク・モバイル幅（`390px`）横はみ出しゼロ設計。
+
+---
+
+## ディレクトリ構成
+
+すべてのアセット参照は相対パス（`./css/...`, `./js/...`, `./assets/...`）で統一されており、ルートドメイン配信・サブパス配信（GitHub Pages の `/<repo>/` 等）のどちらでもビルド不要でそのまま動作します。
 
 ```text
 amd-pro-webapp/
-├── index.html               # アプリケーションシェル（4モード切替＋リアルタイム100点スコアバー）
+├── .nojekyll                # GitHub Pages Jekyllスキップ指定
+├── index.html               # アプリケーションシェル（OGP/Twitter Card・ARIAタブ・導入ヒーロー）
+├── assets/
+│   ├── favicon.svg          # ベクターファビコン
+│   └── og-image.png         # OGP / SNS共有カード画像 (1200x630)
 ├── css/
-│   └── styles.css           # デスクトップ〜モバイル(390px)対応・横はみ出しゼロ設計スタイル
+│   └── styles.css           # レスポンシブUI（デスクトップ〜390px横はみ出しゼロ）＆ @media print 印刷CSS
 ├── js/
-│   ├── data-curriculum.js   # Part 1: 全6回カリキュラム・リファレンスファイル8種・アンチパターン対比表
-│   ├── data-exam.js         # Part 2: 試験ブループリント・選択式10問・ケース2問・実技課題1問データ
-│   ├── toolkit.js           # スターターキットZIP生成・一括コピー・独立Verifier AI採点プロンプト生成
-│   └── app.js               # 画面制御・自動採点・ルーブリック＆クリティカル欠陥判定・LocalStorage保存
+│   ├── data-curriculum.js   # Part 1（SSOT）: 全6回実践テキスト・完全スクリプト・導入チェック・ミニ確認
+│   ├── data-exam.js         # Part 2: 試験ブループリント・選択式10問・ケース記述2問・実技課題1問
+│   ├── toolkit.js           # Pure-JS ZIP生成（フル10種/最小6種）・一括コピー・独立Verifier採点プロンプト生成
+│   └── app.js               # 状態永続化・再受験リセット分離・ARIAキーボード制御・100点判定＆認定証描画
 └── README.md                # 本ドキュメント
 ```
 
-## 起動方法
+---
 
-外部ライブラリ・ビルド工程ゼロの純粋な静的HTML/CSS/JS構成のため、以下いずれの方法でもそのまま動作します。
+## ローカルでの起動方法
 
-### 方法1：ブラウザで直接開く（サーバー不要）
+外部パッケージやビルドツール（Node/bundler等）は一切不要です。
+
+### 方法1：ファイルを直接ブラウザで開く（サーバー不要）
 ```bash
-open ~/projects/amd-pro-webapp/index.html
+open index.html
 ```
 
-### 方法2：ローカルHTTPサーバーで起動する
+### 方法2：ローカルHTTPサーバーで配信する
 ```bash
-cd ~/projects/amd-pro-webapp
 python3 -m http.server 8765
 # ブラウザで http://localhost:8765 を開く
 ```
+
+---
+
+## 静的ホスティングへのデプロイ手順（ゼロビルド）
+
+フレームワーク設定・ビルドコマンドはすべて**空欄（不要）**で、リポジトリルート（`.`）をそのまま公開ディレクトリとして指定するだけでデプロイできます。
+
+### 1. GitHub Pages
+1. GitHub リポジトリへ `main` ブランチを push します。
+2. **Settings → Pages → Build and deployment** を開きます。
+3. **Source** を `Deploy from a branch`、**Branch** を `main` / `/(root)` にして **Save** します（`.nojekyll` 同梱済みのためサブパス `https://<user>.github.io/<repo>/` でも全アセットがそのまま解決されます）。
+
+### 2. Cloudflare Pages
+- **Framework preset**: `None`
+- **Build command**: *(空欄)*
+- **Build output directory**: `/`（ルート）
+- CLIから直接デプロイする場合：`npx wrangler pages deploy . --project-name amd-pro-webapp`
+
+### 3. Vercel
+- **Framework Preset**: `Other`
+- **Build Command**: *(空欄)* / **Output Directory**: `.`
+- CLIから直接デプロイする場合：`npx vercel --prod`
+
+> **Note（OGP画像URLについて）**：X（Twitter）やSlack等のクローラーは `og:image` に絶対URL（`https://...`）を要求する場合があります。独自ドメインや公開URLが確定した際は、`index.html` 内の `og:image` / `twitter:image` の `./assets/og-image.png` を公開先絶対URLへ書き換えるとSNSカードが最も確実に展開されます。

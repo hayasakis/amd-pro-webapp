@@ -13,6 +13,8 @@
 
   var defaultState = {
     activeView: "curriculum",
+    heroDismissed: false,
+    examineeName: "",
     currSubTab: "chapters",
     activeChapter: 1,
     completedChapters: {},
@@ -42,13 +44,33 @@
   var state = loadState();
 
   function loadState() {
+    var base = cloneDefault();
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return cloneDefault();
+      if (!raw) return base;
       var parsed = JSON.parse(raw);
-      return Object.assign(cloneDefault(), parsed);
+      if (!parsed || typeof parsed !== "object") return base;
+      var merged = Object.assign({}, base, parsed);
+      // Deep-merge nested maps so partial updates never drop default keys
+      [
+        "completedChapters",
+        "currAdoptChecks",
+        "currQuickAnswers",
+        "mcqAnswers",
+        "caseTexts",
+        "caseReveal",
+        "casePromptPreview",
+        "caseRubricScores",
+        "pracTexts",
+        "pracRefReveal",
+        "pracChecklist",
+        "criticalDefects"
+      ].forEach(function (k) {
+        merged[k] = Object.assign({}, base[k], parsed[k] || {});
+      });
+      return merged;
     } catch (e) {
-      return cloneDefault();
+      return base;
     }
   }
 
@@ -193,14 +215,50 @@
   }
 
   /* ------------------------------------------------------------------------
-     View Switching
+     View Switching & Onboarding Hero Sync
      ------------------------------------------------------------------------ */
-  function switchMainView(viewName) {
+  function renderHeroVisibility() {
+    var hero = document.getElementById("onboarding-hero");
+    var toggleBtn = document.getElementById("btn-toggle-hero");
+    if (!hero) return;
+    hero.classList.toggle("collapsed", !!state.heroDismissed);
+    if (toggleBtn) {
+      toggleBtn.textContent = state.heroDismissed ? "導入ガイドを表示" : "導入ガイドを隠す";
+      toggleBtn.setAttribute("aria-expanded", state.heroDismissed ? "false" : "true");
+    }
+  }
+
+  function resetExamOnly() {
+    var def = cloneDefault();
+    state.mcqAnswers = def.mcqAnswers;
+    state.mcqGraded = false;
+    state.activeMcqIndex = 0;
+    state.caseTexts = def.caseTexts;
+    state.caseReveal = def.caseReveal;
+    state.casePromptPreview = def.casePromptPreview;
+    state.caseRubricScores = def.caseRubricScores;
+    state.pracTexts = def.pracTexts;
+    state.pracRefReveal = def.pracRefReveal;
+    state.pracPromptPreview = false;
+    state.pracChecklist = def.pracChecklist;
+    state.criticalDefects = def.criticalDefects;
+    saveState();
+    renderMcq();
+    renderPracticalView();
+    renderDashboard();
+    renderHeaderStrip();
+    window.AMD_PRO.toolkit.showToast("🔄 学習の読了進捗を保持したまま、模擬検定の回答・スコアをリセットしました");
+  }
+
+  function switchMainView(viewName, skipScroll) {
     state.activeView = viewName;
     saveState();
 
     document.querySelectorAll(".tab-btn").forEach(function (btn) {
-      btn.classList.toggle("active", btn.getAttribute("data-view") === viewName);
+      var isTarget = btn.getAttribute("data-view") === viewName;
+      btn.classList.toggle("active", isTarget);
+      btn.setAttribute("aria-selected", isTarget ? "true" : "false");
+      btn.setAttribute("tabindex", isTarget ? "0" : "-1");
     });
     document.querySelectorAll(".view-panel").forEach(function (panel) {
       panel.classList.toggle("active", panel.id === "view-" + viewName);
@@ -209,7 +267,9 @@
     if (viewName === "dashboard") {
       renderDashboard();
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!skipScroll) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -1347,7 +1407,67 @@
       })
       .join("");
 
+    var todayStr = new Date().toISOString().slice(0, 10);
+    var recipientName = (state.examineeName || "").trim() || "受験者（氏名未入力）";
+    var certCode =
+      "AMDPRO-" +
+      todayStr.replace(/-/g, "") +
+      "-" +
+      s.totalScore +
+      "P" +
+      s.mcqScore +
+      "C" +
+      s.caseTotal +
+      "H" +
+      s.pracScore;
+
+    var toolbarHtml =
+      '<div class="report-toolbar no-print">' +
+      '<div class="name-input-group">' +
+      '<label for="examinee-name-input"><strong>認定証・レポート宛名：</strong></label>' +
+      '<input type="text" id="examinee-name-input" class="name-input-inline" placeholder="氏名またはハンドルネーム" value="' +
+      escapeHtml(state.examineeName || "") +
+      '">' +
+      "</div>" +
+      '<div class="btn-group-wrap">' +
+      '<button type="button" class="btn btn-primary" data-action="print-report">🖨️ 結果を印刷 / PDF保存</button>' +
+      '<button type="button" class="btn btn-secondary" data-action="retake-exam-only">🔄 検定のみ再受験</button>' +
+      "</div>" +
+      "</div>";
+
+    var certHtml = "";
+    if (s.overallPass) {
+      certHtml =
+        '<div class="certificate-card" aria-label="AMD-Pro 合格認定証">' +
+        '<div class="cert-kicker">Certificate of Achievement — Autonomous Multi-agent Development</div>' +
+        '<h2 class="cert-title">AMD-Pro 模擬検定 合格認定証</h2>' +
+        '<div class="cert-recipient">認定対象者：<span id="cert-recipient-display">' +
+        escapeHtml(recipientName) +
+        "</span></div>" +
+        '<p style="margin:0; font-size:0.86rem; color:var(--text-secondary);">複数セッション・複数AIエージェント開発における目的設計（SPEC/3層ハーネス）、コンテキスト三層分離、ダイヤモンド型タスクDAG・Git Worktree並列協業、およびサーキットブレーカー付き自律ループ開発の実務設計基準を満たしたことを証明します。</p>' +
+        '<div class="cert-meta-grid">' +
+        '<div class="cert-meta-item"><span>達成スコア</span><strong>' +
+        s.totalScore +
+        " / 100 点（合格基準 75点）</strong></div>" +
+        '<div class="cert-meta-item"><span>セクション内訳</span><strong>選択 ' +
+        s.mcqScore +
+        "/40・記述 " +
+        s.caseTotal +
+        "/30・実技 " +
+        s.pracScore +
+        "/30</strong></div>" +
+        '<div class="cert-meta-item"><span>発行日 ／ 検証ID</span><strong class="mono">' +
+        todayStr +
+        " / " +
+        certCode +
+        "</strong></div>" +
+        "</div>" +
+        "</div>";
+    }
+
     var html =
+      toolbarHtml +
+      certHtml +
       '<div class="score-hero">' +
       '<div class="total-score-circle">' +
       '<div style="font-size:0.8rem; color:#93c5fd; font-weight:700;">AMD-Pro 総合スコア</div>' +
@@ -1396,7 +1516,7 @@
           "</ul></div>"
         : '<div style="margin-top:1rem; padding:0.85rem 1rem; background:var(--success-soft); border-radius:var(--radius-md); font-size:0.86rem; color:#14532d;">' +
           "<strong>🌟 全4本柱すべてで75%以上の習熟度を達成しています！</strong></div>") +
-      '<div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1rem;">' +
+      '<div class="no-print" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1rem;">' +
       '<button type="button" class="btn btn-secondary" data-jump-view="curriculum">カリキュラムを復習する</button>' +
       '<button type="button" class="btn btn-secondary" data-jump-view="mcq">選択式10問を見直す</button>' +
       '<button type="button" class="btn btn-secondary" data-jump-view="practical">ケース＆実技を見直す</button>' +
@@ -1410,12 +1530,76 @@
      Event Delegation
      ------------------------------------------------------------------------ */
   function bindEvents() {
-    // Top main tabs
-    document.querySelectorAll(".tab-btn").forEach(function (btn) {
+    // Top main tabs (click + WAI-ARIA Left/Right/Home/End keyboard navigation)
+    var mainTabBtns = Array.prototype.slice.call(document.querySelectorAll(".tab-btn"));
+    mainTabBtns.forEach(function (btn, idx) {
       btn.addEventListener("click", function () {
         switchMainView(btn.getAttribute("data-view"));
       });
+      btn.addEventListener("keydown", function (ev) {
+        var nextIdx = -1;
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+          nextIdx = (idx + 1) % mainTabBtns.length;
+        } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+          nextIdx = (idx - 1 + mainTabBtns.length) % mainTabBtns.length;
+        } else if (ev.key === "Home") {
+          nextIdx = 0;
+        } else if (ev.key === "End") {
+          nextIdx = mainTabBtns.length - 1;
+        }
+        if (nextIdx !== -1) {
+          ev.preventDefault();
+          mainTabBtns[nextIdx].focus();
+          switchMainView(mainTabBtns[nextIdx].getAttribute("data-view"));
+        }
+      });
     });
+
+    // Onboarding Hero toggle & 3-step direct actions
+    var btnToggleHero = document.getElementById("btn-toggle-hero");
+    if (btnToggleHero) {
+      btnToggleHero.addEventListener("click", function () {
+        state.heroDismissed = !state.heroDismissed;
+        saveState();
+        renderHeroVisibility();
+      });
+    }
+    var btnCloseHero = document.getElementById("btn-close-hero");
+    if (btnCloseHero) {
+      btnCloseHero.addEventListener("click", function () {
+        state.heroDismissed = true;
+        saveState();
+        renderHeroVisibility();
+      });
+    }
+    document.querySelectorAll("[data-hero-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var act = btn.getAttribute("data-hero-action");
+        if (act === "start-learn") {
+          state.currSubTab = "chapters";
+          state.activeChapter = 1;
+          saveState();
+          renderCurriculum();
+          switchMainView("curriculum", true);
+          var chCard = document.getElementById("chapter-detail-card");
+          if (chCard) chCard.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else if (act === "dl-kit") {
+          window.AMD_PRO.toolkit.downloadStarterKitZip("full");
+        } else if (act === "start-exam") {
+          switchMainView("mcq");
+        }
+      });
+    });
+
+    // Retake exam only (preserve curriculum reading progress)
+    var btnRetakeHeader = document.getElementById("btn-retake-exam");
+    if (btnRetakeHeader) {
+      btnRetakeHeader.addEventListener("click", function () {
+        if (window.confirm("カリキュラムの読了状態・導入チェックは保持したまま、模擬検定（選択・ケース・実技）の回答とスコアのみリセットして再受験しますか？")) {
+          resetExamOnly();
+        }
+      });
+    }
 
     // Reset all data
     document.getElementById("btn-reset-all").addEventListener("click", function () {
@@ -1423,6 +1607,7 @@
         state = cloneDefault();
         saveState();
         renderAll();
+        window.AMD_PRO.toolkit.showToast("✓ すべての学習・受験データを初期状態にリセットしました");
       }
     });
 
@@ -1564,6 +1749,18 @@
         state.pracSubTab = pracTabBtn.getAttribute("data-prac-tab");
         saveState();
         renderPracticalView();
+        return;
+      }
+
+      if (target.closest("[data-action='print-report']")) {
+        window.print();
+        return;
+      }
+
+      if (target.closest("[data-action='retake-exam-only']")) {
+        if (window.confirm("カリキュラムの読了状態は保持したまま、模擬検定の回答とスコアのみリセットして再受験しますか？")) {
+          resetExamOnly();
+        }
         return;
       }
 
@@ -1747,6 +1944,16 @@
     document.querySelector(".app-main").addEventListener("input", function (e) {
       var target = e.target;
 
+      if (target.matches("#examinee-name-input")) {
+        state.examineeName = target.value;
+        saveState();
+        var certNameEl = document.getElementById("cert-recipient-display");
+        if (certNameEl) {
+          certNameEl.textContent = target.value.trim() || "受験者（氏名未入力）";
+        }
+        return;
+      }
+
       if (target.matches("textarea[data-case-input]")) {
         var cid = target.getAttribute("data-case-input");
         state.caseTexts[cid] = target.value;
@@ -1766,12 +1973,13 @@
   }
 
   function renderAll() {
+    renderHeroVisibility();
     renderCurriculum();
     renderMcq();
     renderPracticalView();
     renderDashboard();
     renderHeaderStrip();
-    switchMainView(state.activeView || "curriculum");
+    switchMainView(state.activeView || "curriculum", true);
   }
 
   document.addEventListener("DOMContentLoaded", function () {
