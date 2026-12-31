@@ -128,22 +128,27 @@
       ? Math.round((mcqCorrectCount / mcqTotalCount) * mcqMax)
       : 0;
 
-    // 2. Case Studies (30 pts)
-    var case1Score = 0;
-    var case2Score = 0;
+    // 2. Case Studies (dynamic across exam.cases, clamped to each rubric max)
+    var caseScoresById = {};
+    var caseTotal = 0;
+    var caseMaxTotal = 0;
     exam.cases.forEach(function (c) {
+      var cScore = 0;
+      caseMaxTotal += Number(c.maxPoints || 0);
       c.rubric.forEach(function (r) {
         pillarMax[r.pillarId] = (pillarMax[r.pillarId] || 0) + r.max;
-        var pts = Number(state.caseRubricScores[r.id] || 0);
-        if (c.id === "case1") case1Score += pts;
-        if (c.id === "case2") case2Score += pts;
+        var rawPt = Number(state.caseRubricScores[r.id] || 0);
+        var pts = Math.min(r.max, Math.max(0, isNaN(rawPt) ? 0 : rawPt));
+        cScore += pts;
         pillarEarned[r.pillarId] = (pillarEarned[r.pillarId] || 0) + pts;
       });
+      caseScoresById[c.id] = cScore;
+      caseTotal += cScore;
     });
-    var caseTotal = case1Score + case2Score;
 
-    // 3. Practical Checklist (30 pts) + Critical Defects
+    // 3. Practical Checklist (dynamic across exam.practical.checklist) + Critical Defects
     var pracScore = 0;
+    var pracMaxTotal = Number(exam.practical.maxPoints || 30);
     exam.practical.checklist.forEach(function (item) {
       pillarMax[item.pillarId] = (pillarMax[item.pillarId] || 0) + item.points;
       if (state.pracChecklist[item.id]) {
@@ -178,9 +183,10 @@
       mcqCorrectCount: mcqCorrectCount,
       mcqScore: mcqScore,
       mcqAnswered: mcqAnswered,
-      case1Score: case1Score,
-      case2Score: case2Score,
+      caseScoresById: caseScoresById,
+      caseMaxTotal: caseMaxTotal,
       caseTotal: caseTotal,
+      pracMaxTotal: pracMaxTotal,
       pracScore: pracScore,
       totalScore: totalScore,
       triggeredCriticals: triggeredCriticals,
@@ -210,7 +216,7 @@
     document.getElementById("nav-sub-mcq").textContent =
       (state.mcqGraded ? s.mcqScore : "未採点") + " / " + s.mcqMax + "点";
     document.getElementById("nav-sub-prac").textContent =
-      s.caseTotal + s.pracScore + " / 60点";
+      s.caseTotal + s.pracScore + " / " + (s.caseMaxTotal + s.pracMaxTotal) + "点";
     document.getElementById("nav-sub-total").textContent = s.totalScore + " / 100点";
 
     document.getElementById("strip-mcq").textContent = s.mcqScore;
@@ -976,19 +982,35 @@
   function renderCasesSection() {
     var cases = window.AMD_PRO.exam.cases;
     var s = computeScores();
+    var perCaseNote =
+      cases.length > 0 &&
+      cases.every(function (c) {
+        return c.maxPoints === cases[0].maxPoints;
+      })
+        ? "各" + cases[0].maxPoints + "点 ＝ "
+        : "";
 
     var html =
       '<div class="card">' +
       '<div class="flex-between">' +
       "<div>" +
-      '<h2 class="section-title">ケーススタディ記述式（全2問 ／ 各15点 ＝ 30点満点）</h2>' +
+      '<h2 class="section-title">ケーススタディ記述式（全' +
+      cases.length +
+      "問 ／ " +
+      perCaseNote +
+      s.caseMaxTotal +
+      "点満点）</h2>" +
       '<p class="section-desc">解答を記述したあと、模範解答との照合または「AI採点プロンプト」で別セッションVerifierに客観採点させられます。</p>' +
       "</div>" +
       '<div class="btn-group-wrap">' +
-      '<button type="button" class="btn btn-verifier" style="font-size:0.8rem; padding:0.42rem 0.8rem;" data-copy-case-prompt="all">🤖 2問まとめてAI採点プロンプトをコピー</button>' +
+      '<button type="button" class="btn btn-verifier" style="font-size:0.8rem; padding:0.42rem 0.8rem;" data-copy-case-prompt="all">🤖 ' +
+      cases.length +
+      "問まとめてAI採点プロンプトをコピー</button>" +
       '<span class="badge badge-p3" style="font-size:0.85rem; padding:0.3rem 0.75rem;">現在 ' +
       s.caseTotal +
-      " / 30 点</span>" +
+      " / " +
+      s.caseMaxTotal +
+      " 点</span>" +
       "</div>" +
       "</div>" +
       "</div>";
@@ -1000,13 +1022,12 @@
       var promptPreviewText = showPrompt
         ? window.AMD_PRO.toolkit.buildCaseGradingPrompt(c.id, state)
         : "";
-      var caseEarned = c.rubric.reduce(function (acc, r) {
-        return acc + Number(state.caseRubricScores[r.id] || 0);
-      }, 0);
+      var caseEarned = s.caseScoresById[c.id] || 0;
 
       var rubricRowsHtml = c.rubric
         .map(function (r) {
-          var currentPt = Number(state.caseRubricScores[r.id] || 0);
+          var rawPt = Number(state.caseRubricScores[r.id] || 0);
+          var currentPt = Math.min(r.max, Math.max(0, isNaN(rawPt) ? 0 : rawPt));
           var btns = r.steps
             .map(function (pt) {
               return (
