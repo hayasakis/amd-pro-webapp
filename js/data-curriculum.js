@@ -57,12 +57,13 @@ window.AMD_PRO.curriculum = {
 ## Commands
 - Verify All: \`./scripts/verify.sh\` (完了判定の唯一の根拠)
 
-## Protected Paths (READ-ONLY)
-- \`docs/specs/**\`, \`scripts/verify.sh\`, \`.eslintrc*\`, \`tsconfig.json\`
-- 既存テストの \`.skip\` 化・アサーション削除・\`@ts-ignore\` は機械的に拒否する。
+## Protected Paths & Spec-First Rule (READ-ONLY)
+- \`docs/specs/**\`, \`test/acceptance/**\`, \`scripts/*.sh\`, \`.eslintrc*\`, \`tsconfig.json\`
+- 要件変更時はチャット口頭上書きを禁じ、先に \`SPEC-*.md\` を改訂ロック（Spec-First 改訂）せよ。
+- 既存テスト削除・\`.skip\`・\`@ts-ignore\`・同語反復（トートロジー）モックは機械的/監査で拒否する。
 
 ## Escalation Rule (Stop, Don't Guess)
-- SPECの矛盾・未定義分岐・DB破壊変更に遭遇したら推測実装せず \`BLOCKED\` に遷移せよ。`
+- SPEC矛盾・共有型不足・DB破壊変更時は推測実装せず \`ESCALATION.md\` を出力し \`BLOCKED\` (exit 2) 停止せよ。`
     },
     {
       path: "ARCHITECTURE.md",
@@ -182,16 +183,16 @@ set -euo pipefail
       ],
       concepts: [
         {
-          name: "1. Spec-Driven Agent Development（仕様書正本主義）",
-          detail: "チャット欄での逐次追加指示を廃止し、実装セッション起動前に docs/specs/SPEC-<id>.md をコミットしてロックする。要件変更が生じた場合もチャットで言い渡すのではなく、まず SPEC.md を改訂してから新セッションを起動する。"
+          name: "1. Spec-Driven Agent Development ＆ 途中変更の Spec-First 改訂",
+          detail: "実装セッション起動前に docs/specs/SPEC-<id>.md をコミットしてロックする。途中で要件変更が入った際も稼働中チャットでの口頭上書きは厳禁（履歴を持たない第5回の独立 Verifier が SPEC 違反として無限差し戻しを起こし、後続セッションも旧仕様へ先祖返りさせるため）。必ずセッションを一度止め、正本 SPEC.md と保護受入テストを先に更新コミット（Spec-First 改訂）してから新セッションを起動する。"
         },
         {
           name: "2. Non-Goals（やらないこと・不変境界）によるスコープクリープ遮断",
-          detail: "AIは『書かれていないこと』を自由に補完する。既存APIのレスポンス構造不変、特定コアモジュール（例: src/billing/**）への変更禁止、UI変更の対象外などを明示的に宣言し、diff検査と紐付ける。"
+          detail: "AIは『書かれていないこと』を自由に補完する。既存APIのレスポンス構造不変、特定コアモジュール（例: src/billing/**）への変更禁止、UI変更の対象外などを明示的に宣言し、Gate 1 の diff 検査および契約スナップショットテストと紐付ける。"
         },
         {
-          name: "3. 3層ゲート型 Verification Harness（評価指標のコード化）",
-          detail: "Gate 1（保護ファイル改ざん検知）→ Gate 2（.skip・抑制コメント・テスト件数減少を弾く報酬ハッキング検知）→ Gate 3（型検査・Linter・単体/契約テスト実行）の3段階を1本のスクリプトに凝縮し、exit 0 のみを完了の根拠とする。"
+          name: "3. 3層ゲート型 Verification Harness と決定論的テスト（Red-First）",
+          detail: "主要ACを検証する保護受入テスト（test/acceptance/**）を事前に Red-First で配置した上で、Gate 1（保護パス改ざん検知）→ Gate 2（Untracked含む .skip・抑制コメント・テスト総数減少検知）→ Gate 3（型・境界Lint・テスト）を一括実行する。なお自律ループでの Flaky 失敗（幻覚デバッグ）を防ぐため、実時間 sleep や外部ライブ通信を排し仮想時計・障害注入モックで決定論的に記述する。"
         }
       ],
       artifacts: [
@@ -203,7 +204,7 @@ set -euo pipefail
 
 - Status: Approved (Locked for Implementation)
 - Target Scope: \`src/limiter/**\`, \`src/middleware/rateLimit.ts\`
-- Protected Scope (変更厳禁): \`src/billing/**\`, \`docs/specs/**\`, \`scripts/verify.sh\`
+- Protected Scope (変更厳禁): \`src/billing/**\`, \`docs/specs/**\`, \`test/acceptance/**\`, \`scripts/*.sh\`
 
 ## 1. Goal（目的）
 一部テナントのバーストトラフィックによるDB過負荷を防ぐため、APIキー単位でトークンバケット方式の流量制御を導入し、超過時は標準ヘッダ付きで HTTP 429 を返却する。
@@ -223,7 +224,7 @@ set -euo pipefail
 ## 4. Acceptance Criteria（検証可能な受け入れ条件）
 - [ ] AC-1（正常通過）: 残トークン \`1\` 以上のときリクエストを通過させ、\`X-RateLimit-Remaining\` に消費後の残数（整数）を付与すること。
 - [ ] AC-2（境界値・枯渇）: 60並列リクエスト消費直後の61発目で HTTP \`429 Too Many Requests\` および \`Retry-After: 1\`（次トークン補充までの切り上げ秒数）を返すこと。
-- [ ] AC-3（時刻経過補充）: 枯渇状態から仮想時計を \`2500ms\` 進めた際、トークンが \`2\` 補充され2リクエストのみ通過すること。
+- [ ] AC-3（時刻経過補充）: 枯渇状態から仮想時計を \`2500ms\` 進めた際（実時間sleep不使用）、トークンが \`2\` 補充され2リクエストのみ通過すること。
 - [ ] AC-4（障害分岐）: Redisタイムアウトモック（60ms遅延）注入時、\`/api/v1/orders\` は \`200\` 通過＋WARN出力、\`/admin/keys\` は \`503\` 拒否となること。
 - [ ] AC-5（不変条件）: \`git diff --name-only main -- src/billing/\` の出力が空（0件）であること。
 
@@ -248,7 +249,7 @@ BASELINE_TESTS="\${BASELINE_TESTS:-0}"
 TEST_FILTER="\${1:-}"
 
 echo "=== [Gate 1/3] Protected Paths & Immutable Boundary Check ==="
-PROTECTED_PATTERN='^(docs/specs/|scripts/verify\\.sh|\\.eslintrc|biome\\.json|tsconfig\\.json|\\.github/|src/billing/)'
+PROTECTED_PATTERN='^(docs/specs/|test/acceptance/|scripts/(verify|check-scope|parallel-worktree|run-loop|run-loop-basic)\\.sh|\\.eslintrc|biome\\.json|tsconfig\\.json|\\.github/|src/billing/)'
 MODIFIED_FILES="$(git diff --name-only "$BASE_REF" 2>/dev/null || true)"
 STAGED_FILES="$(git diff --cached --name-only 2>/dev/null || true)"
 UNTRACKED_FILES="$(git ls-files --others --exclude-standard 2>/dev/null || true)"
@@ -330,7 +331,7 @@ echo "✅ ALL 3 VERIFICATION GATES PASSED (exit 0)"`
         "手元の練習リポジトリに docs/specs/SPEC-015-rate-limit.md と scripts/verify.sh を作成し、`chmod +x scripts/verify.sh` を付与してベースコミットを作る。",
         "わざと既存テストに `.skip(` または `// @ts-ignore` を1行追加して `./scripts/verify.sh` を実行し、Gate 2 が即座に `exit 1` で拒否することを確認する。",
         "わざと Non-Goals に指定した `src/billing/` 配下のファイルを1文字編集して `./scripts/verify.sh` を実行し、Gate 1 が違反ファイル名を出力して停止することを確認する。",
-        "不正変更を `git checkout -- .` で戻し、AC-1〜AC-4 に対応する失敗状態のテストスケルトン（Red状態）を先にコミットしてから実装セッションに渡す。"
+        "不正変更を `git checkout -- .` で戻し、`test/acceptance/`（保護受入テスト）に AC-1〜AC-4 に対応する失敗状態のテストスケルトン（Red-First）を先にコミットしてから実装セッションに渡す。"
       ],
       antiPatterns: [
         {
@@ -338,19 +339,19 @@ echo "✅ ALL 3 VERIFICATION GATES PASSED (exit 0)"`
           symptom: "Non-Goalsを書かずに実装させ、AIが勝手にRedisキャッシュ層やJSONキー名変更まで行いフロントエンド結合が全面崩壊する。"
         },
         {
-          name: "主観的な完了定義",
-          symptom: "「高速に動作すること」「適切にエラー処理すること」と書き、AIが根拠なく完了宣言する。"
+          name: "途中仕様変更のチャット口頭上書き",
+          symptom: "SPEC.md を更新せずチャット口頭で仕様変更を指示した結果、履歴を持たない独立 Verifier が SPEC 違反として無限差し戻しし、別セッションも旧仕様へ先祖返りさせる。"
         },
         {
-          name: "テスト同時改ざんの許容",
-          symptom: "通らないテストに .skip を付けたりアサーション自体を削除して exit 0 を偽装される。"
+          name: "主観的な完了定義とテスト改ざん許容",
+          symptom: "「高速・適切に」と定性記述し、通らないテストへの .skip 付与やアサーション削除で exit 0 を偽装される。"
         }
       ],
       adoptionChecklist: [
-        "すべての機能実装の前に docs/specs/SPEC-*.md を作成し、Non-Goals（触ってはいけない領域）を最低2項目明記している",
-        "受け入れ条件（AC）から形容詞（「高速に」「適切に」）を排除し、数値・HTTPステータス・境界時刻で記述している",
-        "scripts/verify.sh 内で .skip / .only / @ts-ignore / eslint-disable の新規混入を機械的に拒否している",
-        "実装エージェントが SPEC.md や verify.sh 自体を書き換えられないよう Gate 1 で保護パス監視を行っている"
+        "機能実装の前に docs/specs/SPEC-*.md を作成して Non-Goals を明記し、途中変更時もチャット口頭上書きせず Spec-First 改訂してから新セッションを起動している",
+        "受け入れ条件（AC）から形容詞を排除し、仮想時計や障害注入モックを用いた決定論的テスト（実時間sleep排除）で記述している",
+        "scripts/verify.sh 内で Tracked / Untracked 双方の .skip / @ts-ignore / eslint-disable 混入とテスト総数減少を機械的に拒否している",
+        "実装エージェントが SPEC.md・test/acceptance/**・scripts/*.sh を書き換えられないよう Gate 1 で保護パス監視を行っている"
       ],
       quickChecks: [
         {
@@ -397,16 +398,16 @@ echo "✅ ALL 3 VERIFICATION GATES PASSED (exit 0)"`
       ],
       concepts: [
         {
-          name: "1. コンテキスト三層分離モデル（更新頻度によるファイル分割）",
-          detail: "常時ロードされる AGENTS.md には『全タスク共通の不変ルール（120行以内）』のみを置く。モジュール構造は ARCHITECTURE.md、採用/却下の意思決定は docs/adr/*.md、今この瞬間の作業状態は state/HANDOFF.md に分離する。"
+          name: "1. コンテキスト三層分離と ARCHITECTURE.md の鮮度維持・境界コード化",
+          detail: "常時ロードされる AGENTS.md は不変憲法（120行以内）に絞り、重要規約（Decimal必須等）はLinterにもコード化する。現在のモジュール責務と許可/禁止される依存方向（domain → infra 直接import禁止等）は簡潔な ARCHITECTURE.md に保ち、消滅パスを探し回る『積極的コンテキスト汚染』を防ぐため構造変更タスクの DoD に更新を含めつつ、dependency-cruiser や境界Linterで verify.sh（Gate 3）に機械強制する。"
         },
         {
           name: "2. Dead Ends（失敗した試行と却下理由）の明示的継承",
-          detail: "新セッションのAIにコードだけを見せると、前セッションのAIが最初に思いついて2時間失敗したアプローチを高い確率で再び試す。HANDOFF.md に『何を試し、どのテスト/制約で失敗したか』を残すことで探索空間を刈り込む。"
+          detail: "新セッションのAIにコードだけを見せると、前セッションのAIが最初に思いついて2時間失敗したアプローチを高い確率で再び試す。state/HANDOFF.md に生ログではなく『何を試し、どのテスト/制約で破綻したか』を蒸留して残すことで探索空間を刈り込む。"
         },
         {
-          name: "3. ADR（Architecture Decision Record）による設計覆し防止",
-          detail: "別セッションのエージェントが『既存のBullMQよりシンプルなDBポーリングに書き換えよう』と勝手にアーキテクチャを先祖返りさせる事故を、Rejected Alternatives（却下した代替案と理由）の明記で封じる。"
+          name: "3. ADR（Architecture Decision Record）による設計先祖返り防止",
+          detail: "別セッションのエージェントが『既存のBullMQよりシンプルなDBポーリングに書き換えよう』と勝手にアーキテクチャを先祖返りさせる事故を、docs/adr/*.md への Rejected Alternatives（却下した代替案と理由）の明記で封じる。"
         }
       ],
       artifacts: [
@@ -485,9 +486,9 @@ npx vitest run test/repo/inventory.deadlock.spec.ts -t "multi_sku_deadlock"
         }
       ],
       adoptionChecklist: [
-        "AGENTS.md が120行以内に収まっており、特定タスクの一時TODOや過去の完了ログが含まれていない",
-        "コンテキスト使用率が60%を超えたら同一チャットで粘らず、HANDOFF.md を更新して新セッションへ切り替える運用になっている",
-        "HANDOFF.md の必須セクションとして『Dead Ends（試して失敗した案と却下理由）』が設けられている",
+        "AGENTS.md が120行以内に収まっており、重要ルールやレイヤー依存方向（domain → infra 禁止等）が ESLint / dependency-cruiser でコード化されている",
+        "ARCHITECTURE.md が現行ディレクトリと乖離しておらず、モジュール構造変更タスクの DoD に更新が含まれている",
+        "コンテキスト使用率60%到達時、HANDOFF.md に『Dead Ends（試して失敗した案と却下理由）』を記録して新セッションへ切り替えている",
         "重要な技術選定で却下した代替案の理由が docs/adr/*.md に記録され、後続AIによる勝手な設計先祖返りを防いでいる"
       ],
       quickChecks: [
@@ -568,7 +569,8 @@ npx vitest run test/repo/inventory.deadlock.spec.ts -t "multi_sku_deadlock"
 ## 実行ルール（Orchestrator / Agent 共通）
 1. \`DependsOn\` がすべて \`DONE\` でないタスクには一切着手してはならない。
 2. \`Parallel\` タスク（T2, T3, T4）は互いに \`Allowed Scope\` が完全分離されている。編集対象外の共有ファイル（\`package.json\`, \`src/index.ts\`, \`src/types/**\`）には触れてはならない。
-3. 各タスク完了時は \`DoD\` コマンドを実行し、グリーンを確認してから1タスク1コミットで記録せよ。`
+3. 各タスク完了時は \`DoD\` コマンドを実行し、グリーンを確認してから1タスク1コミットで記録せよ。
+4. 並列タスクの一部（例：\`T3\`）が \`BLOCKED\` 停止した場合、独立してグリーン完了した \`T2\`・\`T4\` のコミットは保全しつつ、\`DependsOn\` に \`T3\` を含む下流 \`T5\` は起動を抑止し、\`T3\` の未コミット診断差分は統合ブランチへマージせず当該 Worktree に隔離保全せよ。`
         },
         {
           filename: "scripts/plan-session-prompt.md",
@@ -662,8 +664,8 @@ npx vitest run test/repo/inventory.deadlock.spec.ts -t "multi_sku_deadlock"
           detail: "`.git` オブジェクトDBを共有したまま別ディレクトリに別ブランチを展開する `git worktree add` を使う。さらに `TEST_DB_SCHEMA=wt_t2` や `PORT=3102` をWorktreeごとに分離し、並列テスト実行時のDB TRUNCATE競合を防ぐ。"
         },
         {
-          name: "2. Contract-First Lock（並列中の契約凍結）",
-          detail: "T1で確定した `src/types/**` や `docs/contracts/**` は、並列フェーズ（T2/T3/T4）の間は全員にとって Read-Only となる。もし契約の不足に気づいたエージェントがいても勝手に型を変えず、HANDOFF/ESCALATION に提案を書いて停止させる。"
+          name: "2. Contract-First Lock（並列中の契約凍結）と T1b 直列差し戻しフロー",
+          detail: "T1で確定した `src/types/**` や `docs/contracts/**` は並列フェーズ（T2/T3/T4）中は全員にとって Read-Only とする。並列稼働中に共有DTOの属性不足が判明した場合も、直接編集や `as any` キャスト・独自シャドウ型による局所回避は厳禁。①当該ワーカーは `state/ESCALATION.md`（または `HANDOFF.md`）に型変更案と理由を書いて `BLOCKED`（exit 2）停止 → ②統合ブランチ側で直列の契約改訂小タスク（`T1b`）として型を更新・検証コミット → ③各並列 Worktree へ `T1b` を `rebase/merge` で取り込んで再開する（他ワーカーのグリーン成果物は破棄しない）。"
         },
         {
           name: "3. check-scope.sh による Path Ownership の機械的強制",
@@ -780,6 +782,19 @@ EOF
   merge)
     cd "$REPO_ROOT"
     git checkout "$BASE_BRANCH"
+    # BLOCKED タスクや未コミット診断差分が残る Worktree がある場合は本線マージを抑止して証跡を隔離保全
+    for entry in "\${TASKS[@]}"; do
+      IFS=':' read -r tid branch _ _ <<< "$entry"
+      wt_dir="\${WT_BASE}/\${tid}"
+      if [[ -f "state/TASKS.md" ]] && awk -F'|' -v tid="$tid" 'NF>=3 {c=$2; gsub(/[*[:space:]]/,"",c); if(c==tid && $0 ~ /BLOCKED/) f=1} END{exit !f}' "state/TASKS.md"; then
+        echo "❌ Task $tid is BLOCKED. Preserving isolated worktree ($wt_dir) and holding back downstream merge." >&2
+        exit 2
+      fi
+      if [[ -d "$wt_dir" ]] && [[ -n "$(git -C "$wt_dir" status --porcelain 2>/dev/null || true)" ]]; then
+        echo "❌ Worktree $wt_dir has uncommitted diagnostic diff. Resolve before merging." >&2
+        exit 2
+      fi
+    done
     for entry in "\${TASKS[@]}"; do
       IFS=':' read -r tid branch port scope <<< "$entry"
       echo "--- Inspecting $tid ($branch) before merge ---"
@@ -840,7 +855,7 @@ esac`
         "2つ以上のエージェントを同時稼働させる際、必ず git worktree（または独立コンテナ/クローン）で作業ディレクトリを分けている",
         "Worktree ごとにテスト用DBスキーマ名・一時ディレクトリ・待受ポート番号が衝突しないよう環境変数分離している",
         "未追跡ファイル（git ls-files --others）も含めて許可パス外への変更を弾く check-scope.sh を組み込んでいる",
-        "並列フェーズ中に共通型（src/types/**）の変更が必要になった場合は勝手に書き換えず停止・提案するルールがある"
+        "並列中に共有型（src/types/**）の不足が判明した際、as any 回避や直接編集を禁じ、BLOCKED 提案 → 親ブランチの直列改訂小タスク（T1b）→ 各 Worktree 同期の手順が定まっている"
       ],
       quickChecks: [
         {
@@ -878,7 +893,7 @@ esac`
       title: "第5回：自律ループ開発と検証ハーネス —— 実装・検証・独立レビューの自動サイクル",
       deepDive: [
         "1つのエージェントセッションに『TASKS.md の T1 から T5 まですべて順番に実装してレビューも済ませておいて』と命じる内部ループ方式は、タスクが進むほどコンテキストが劣化して後半の品質が崩壊します。正しいアーキテクチャは、外側の薄いシェルスクリプト（Outer Loop Orchestrator）が1イテレーションごとに**毎回まっさらなエージェントプロセスを起動して使い捨てる『Fresh-Context Loop』**です。",
-        "さらに重要なのが、自動テスト（verify.sh）だけでは見抜けない『仕様の読み違え・ハードコードによるテスト素通し・エッジケース漏れ』を検出する AI レビュー工程です。実装した同一セッションに『自分のコードを見直して』と聞いても確証バイアスで99%素通しするため、**Generator（実装者）の会話履歴を完全に遮断し、SPEC.md と git diff だけを渡して別セッションで起動する独立 Verifier** をループの関門として挟み込みます。"
+        "さらに重要なのが、構文ベースの3層 verify.sh だけでは見抜けない『仕様の読み違え・テスト入力値のハードコード分岐・実装対象クラス自身を mockResolvedValue 等でモックして固定戻り値を expect するだけの**同語反復（トートロジー）モック**』の阻止です（同語反復モックは .skip も使わずテスト総数も増えるため Gate 1〜3 を合法的に突破してしまいます）。そこで**Generator（実装者）の会話履歴を完全に遮断し、SPEC.md と新規ファイル込みの git diff（git add -N）だけを渡して別セッションで監査する独立 Verifier** を関門として挟み込みます。"
       ],
       objectives: [
         "1イテレーションごとにクリーンなコンテキストでエージェントプロセスを起動する外部制御ループを構築できる。",
@@ -891,8 +906,8 @@ esac`
           detail: "ループの状態はエージェントの脳内（チャット履歴）ではなく、リポジトリの Git 作業ツリーと state/HANDOFF.md にのみ保持する。これにより何十タスク連続実行しても1タスク目と同じ最高推論精度が維持される。"
         },
         {
-          name: "2. Generator-Verifier 分離（会話履歴の意図的遮断）",
-          detail: "Verifier には実装者の『苦労話や妥協の経緯』を一切見せない。契約（SPEC.md）と結果（git diff）だけを冷徹に突き合わせ、1行目に `STATUS: APPROVED` または `STATUS: CHANGES_REQUESTED` を出力させる。"
+          name: "2. Generator-Verifier 分離と同語反復（トートロジー）モックへの3段防御",
+          detail: "Verifier には実装者の『苦労話や妥協の経緯（会話履歴）』を一切渡さず、SPEC.md と完全な git diff（git add -N 適用後）のみを突き合わせる。形骸化テスト偽装に対しては、①Gate 1 保護受入テスト（test/acceptance/**）の Red-First 配置、②独立 Verifier による『同語反復（トートロジー）モック』・ハードコード却下、③DB/Redis 境界タスクでの Worktree 分離実体ストアに対する統合テスト DoD の3段防御で退路を断つ。"
         },
         {
           name: "3. ログ蒸留フィルタ（Log Distillation）",
@@ -909,7 +924,7 @@ esac`
 ソースコードの編集は一切行わず、提示された **[SPEC]** と **[GIT DIFF]** と **[VERIFY OUTPUT]** のみから客観監査を行ってください。
 
 ## 監査チェック項目（1つでも違反があれば CHANGES_REQUESTED とせよ）
-1. **AC完全充足**: SPEC のすべての Acceptance Criteria（対象タスク分）が実装され、かつ対応するテストのアサーションで実際に検証されているか？（モックが固定値を返すだけの無意味なテストになっていないか？）
+1. **AC完全充足と同語反復（トートロジー）モック排除**: SPEC の対象 Acceptance Criteria がすべて実装され、意味のあるアサーションで検証されているか？（実装対象クラス・関数自身を \`mockResolvedValue\` 等で丸ごとモックし、そのモック戻り値を \`expect\` するだけの**同語反復（トートロジー）モック**や、アサーション欠如の形骸化テストは即座に却下せよ）
 2. **ハードコード／偽装検知**: テスト入力値に対する条件分岐ハードコードなど、汎用性を欠く偽装実装がないか？
 3. **Non-Goals・境界遵守**: SPEC の Non-Goals や ADR の禁止事項（例：インメモリMutex禁止、浮動小数点金額計算禁止等）に違反していないか？
 4. **異常系・エッジケース**: 空配列、境界値（0 / 上限ちょうど）、タイムアウト時のリソースリークがないか？
@@ -1028,7 +1043,7 @@ fi`
       ],
       handsOnSteps: [
         "`prompts/verifier-system.md` と `scripts/run-loop-basic.sh` を配置して `chmod +x` を付与する（ローカルテスト時はダミーの `AGENT_CMD` スクリプトでも動作確認可能）。",
-        "わざとテストは通るが SPEC の Non-Goals に違反する実装（または入力値 `60` だけを `if (n === 60)` でハードコードした偽装実装）を作り、Verifier セッション単体に `SPEC` + `git diff` を渡して `STATUS: CHANGES_REQUESTED` で見抜かれることを確認する。",
+        "わざと単体テストは通るが『テスト対象クラス自身をモックして固定値を assert する同語反復（トートロジー）モック』または『入力値 `60` だけを `if (n === 60)` で分岐するハードコード偽装』を作り、Verifier セッション単体に `SPEC` + `git diff` を渡して `STATUS: CHANGES_REQUESTED` で見抜かれることを確認する。",
         "同一セッションで「今のハードコード実装を自分でレビューして」と聞いた場合と、履歴を遮断した Verifier セッションの指摘精度の差を比較する。"
       ],
       antiPatterns: [
@@ -1104,8 +1119,8 @@ fi`
           detail: "1アトミックタスクで変更行数が500行を超えた場合や、1イテレーションが15分を超えた場合は異常暴走とみなして強制停止し、未検証の変更が本線（main）を汚染しないよう隔離ブランチに保全する。"
         },
         {
-          name: "3. Human-in-the-Loop エスカレーション契約（Exit Code 2 / ESCALATION.md）",
-          detail: "エージェントが SPEC の矛盾や不可逆変更（本番DBカラム削除・認証/課金仕様変更）を見つけた場合、`state/ESCALATION.md` に【発生事象・Dead Ends・選択肢A/Bと推奨案】を書いて停止する。人間は朝起きて A か B を選び SPEC を1行更新するだけで安全に再開できる。"
+          name: "3. BLOCKED 証跡隔離・下流 DependsOn 抑止・Spec-First 再開プロトコル",
+          detail: "停止時の作業ツリー処理は停止理由で使い分ける。保護パス/スコープ違反時は汚染防止のため即時リセットする一方、ピンポン振動・回数超過・仕様矛盾による BLOCKED（exit 2）時は、統合ブランチ（main）へは絶対マージせず、当該 Worktree 上に診断用の未コミット差分と選択肢A/B付きの state/ESCALATION.md を隔離凍結する。このとき独立完了した他の並列 Worktree のグリーン成果物は保全しつつ DependsOn 下流タスクのみ起動を抑止し、再開時はチャット口頭上書きではなく正本 SPEC.md（または直列契約タスク T1b）を Spec-First 改訂してから TASKS.md を TODO に戻して新セッションを起動する。"
         }
       ],
       artifacts: [
@@ -1400,49 +1415,67 @@ trigger_escalation "Max Retries (\${MAX_RETRIES}) Exceeded" "$(cat "$FEEDBACK_FI
       pillar: "1. 目的設計",
       bad: "チャットで「〇〇機能を追加して」と1行だけ伝えて即実装させる",
       symptom: "周辺コードの勝手なリファクタリング・API破壊（スコープクリープ）",
-      good: "SPEC.md に Non-Goals と契約テストを固定してから実装セッションを起動する"
+      good: "SPEC.md に Non-Goals と保護受入テスト（Red-First）を固定してから実装を起動する"
+    },
+    {
+      pillar: "1. 目的設計",
+      bad: "実装途中の仕様変更を、稼働中の実装チャット欄へ口頭で指示して上書きする",
+      symptom: "正本 SPEC.md と乖離し、履歴遮断の独立 Verifier が無限差し戻し＆後続セッションが旧仕様へ先祖返り",
+      good: "稼働セッションを止め、正本 SPEC.md と保護受入テストを先に更新（Spec-First 改訂）して新セッションを起動する"
     },
     {
       pillar: "1. 目的設計",
       bad: "実装エージェントにテストやLinter設定ファイルの編集権限も渡す",
-      symptom: "通らないテストへの .skip 付与や @ts-ignore による偽装合格（報酬ハッキング）",
-      good: "3層ゲート verify.sh で保護パス監視・抑制コメント拒否・テスト件数非減少を強制する"
+      symptom: "通らないテストへの .skip 付与・テスト削除・@ts-ignore による偽装合格（報酬ハッキング）",
+      good: "3層ゲート verify.sh で保護パス監視・Untracked含む抑制コメント拒否・テスト件数非減少を強制する"
     },
     {
       pillar: "2. コンテキスト",
-      bad: "AGENTS.md に毎日の進捗・デバッグ履歴を追記し続け数百行にする",
-      symptom: "指示の希釈（Instruction Dilution）により冒頭の最重要ルールすら無視される",
-      good: "AGENTS.md(静的120行)・ARCHITECTURE/ADR(動的)・HANDOFF(揮発)の3層に分離する"
+      bad: "AGENTS.md に毎日の進捗ログや古い構成図を追記し続け数百行にする",
+      symptom: "指示の希釈（Instruction Dilution）と消滅パス探索（積極的コンテキスト汚染）・レイヤー浸食が多発",
+      good: "AGENTS(静的120行)・ARCHITECTURE(DoD連動更新)/ADR・HANDOFFの三層分離＋境界Linter(depcruise)化する"
     },
     {
       pillar: "2. コンテキスト",
-      bad: "HANDOFF.md に「〇〇まで完了」と成功事項だけを書く",
+      bad: "HANDOFF.md に「〇〇まで完了」と成功事項だけを書く（または生ログ全文を貼る）",
       symptom: "次セッションのAIが、前セッションで失敗済みの罠アプローチを再び2時間試す",
-      good: "Dead Ends（試してダメだった案と失敗理由）を明記して再試行を封じる"
+      good: "生ログを捨て、最小再現コマンドと Dead Ends（失敗した案と破綻理由）を蒸留して再試行を封じる"
     },
     {
       pillar: "2/3. 並列協業",
-      bad: "同一ディレクトリで複数ターミナルを開き、型未定のまま並列実装させる",
-      symptom: "git add -A による他者作業の巻き込みコミットと、独自型定義による結合崩壊",
-      good: "T1(直列)で型契約を先行確定後、Git Worktree 分離＋check-scope.sh 強制で並列化する"
+      bad: "同一ディレクトリで複数ターミナルを開き、型未定・同一ポート/DBのまま並列実行する",
+      symptom: "git add -A による他者編集の巻き込みコミット、独自型乱立、テストDBの TRUNCATE 競合",
+      good: "T1(直列)で契約先行確定後、Git Worktree＋ポート/テストDB名前空間分離＋check-scope.sh で並列化する"
+    },
+    {
+      pillar: "2/3. 並列協業",
+      bad: "並列稼働中に共有DTO型の属性不足に気づき、直接編集や as any で局所回避する",
+      symptom: "他 Worktree との型前提崩壊・マージ衝突、または最終結合タスクでの実行時バグ",
+      good: "BLOCKED で型変更案を出力して停止し、親ブランチの直列改訂小タスク（T1b）後に各 Worktree へ同期する"
     },
     {
       pillar: "3. タスク分解",
       bad: "1セッション内で30ファイル調査・設計・実装・デバッグを連続実行する",
       symptom: "探索ノイズでコンテキストが汚染され、後半で仕様制約を忘れたバグが多発",
-      good: "調査・計画(Read-Only)で TASKS.md を出力してセッションを捨て、新セッションで実装する"
+      good: "調査・計画(Read-Only)で TASKS.md を出力してセッションを破棄し、クリーンな新セッションで実装する"
     },
     {
       pillar: "4. 自律ループ",
-      bad: "実装した同じセッションに「自分のコードを厳しくレビューして」と頼む",
-      symptom: "確証バイアスにより自らの思い込みや仕様読み違えを「LGTM」と素通しする",
-      good: "会話履歴を遮断した別セッション(Verifier)に SPEC.md と git diff だけを渡して監査する"
+      bad: "同一セッションにセルフレビューさせる／実装対象自身をモックするテストを放置する",
+      symptom: "確証バイアスと「同語反復（トートロジー）モック」により、3層 verify.sh を合法突破して本番障害",
+      good: "git add -N 適用後の完全 diff を履歴遮断の独立 Verifier に監査させ、ストア境界は実体統合テストを課す"
     },
     {
       pillar: "4. ガードレール",
       bad: "テストが通るまで while true で無制限リトライさせ、曖昧箇所もAI任せにする",
-      symptom: "ピンポン無限ループでの課金爆発、およびビジネス仕様のサイレント捏造",
-      good: "SHA-256ピンポン検知＆回数上限ブレーカーを設け、矛盾時は BLOCKED + ESCALATION.md で停止する"
+      symptom: "A→B→A のピンポン無限ループでの課金爆発、および未定義ビジネス仕様のサイレント捏造",
+      good: "SHA-256状態ハッシュによるピンポン即時遮断・回数/行数上限を設け、矛盾時は選択肢付き ESCALATION.md を出す"
+    },
+    {
+      pillar: "4. ガードレール",
+      bad: "夜間DAG実行で BLOCKED になった未検証差分を仮マージして下流結合タスクを強行する",
+      symptom: "壊れたコードが統合ブランチを汚染して二次破壊を起こし、失敗原因の診断証跡も失われる",
+      good: "独立完了した他 Worktree は保全しつつ、BLOCKED Worktree は未コミット証跡ごと隔離凍結し DependsOn 下流を抑止する"
     }
   ]
 };
