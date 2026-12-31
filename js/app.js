@@ -96,34 +96,48 @@
   }
 
   /* ------------------------------------------------------------------------
-     Score Calculation (100 Points + 4 Pillars + Pass/Fail Gates)
+     Score Calculation (100 Points + Dynamic 4 Pillars + Pass/Fail Gates)
      ------------------------------------------------------------------------ */
+  function formatPts(val) {
+    var rounded = Math.round(val * 10) / 10;
+    return rounded % 1 === 0 ? String(Math.round(rounded)) : rounded.toFixed(1);
+  }
+
   function computeScores() {
     var exam = window.AMD_PRO.exam;
-    var pillarEarned = { p1: 0, p2: 0, p3: 0, p4: 0 };
-    var pillarMax = { p1: 21, p2: 27, p3: 25, p4: 27 };
+    var mcqMax = (exam.blueprint && exam.blueprint.mcqMaxPoints) || 40;
+    var mcqTotalCount = exam.mcq.length || 1;
+    var mcqUnitPoints = mcqMax / mcqTotalCount;
 
-    // 1. MCQ (40 pts)
-    var mcqScore = 0;
+    var pillarEarned = { p1: 0, p2: 0, p3: 0, p4: 0 };
+    var pillarMax = { p1: 0, p2: 0, p3: 0, p4: 0 };
+
+    // 1. MCQ (40 pts dynamically scaled across exam.mcq.length)
+    var mcqCorrectCount = 0;
     var mcqAnswered = 0;
     exam.mcq.forEach(function (q) {
+      pillarMax[q.pillarId] = (pillarMax[q.pillarId] || 0) + mcqUnitPoints;
       var picked = state.mcqAnswers[q.id];
       if (picked) mcqAnswered += 1;
       if (state.mcqGraded && picked === q.correct) {
-        mcqScore += q.points;
-        pillarEarned[q.pillarId] += q.points;
+        mcqCorrectCount += 1;
+        pillarEarned[q.pillarId] = (pillarEarned[q.pillarId] || 0) + mcqUnitPoints;
       }
     });
+    var mcqScore = state.mcqGraded
+      ? Math.round((mcqCorrectCount / mcqTotalCount) * mcqMax)
+      : 0;
 
     // 2. Case Studies (30 pts)
     var case1Score = 0;
     var case2Score = 0;
     exam.cases.forEach(function (c) {
       c.rubric.forEach(function (r) {
+        pillarMax[r.pillarId] = (pillarMax[r.pillarId] || 0) + r.max;
         var pts = Number(state.caseRubricScores[r.id] || 0);
         if (c.id === "case1") case1Score += pts;
         if (c.id === "case2") case2Score += pts;
-        pillarEarned[r.pillarId] += pts;
+        pillarEarned[r.pillarId] = (pillarEarned[r.pillarId] || 0) + pts;
       });
     });
     var caseTotal = case1Score + case2Score;
@@ -131,9 +145,10 @@
     // 3. Practical Checklist (30 pts) + Critical Defects
     var pracScore = 0;
     exam.practical.checklist.forEach(function (item) {
+      pillarMax[item.pillarId] = (pillarMax[item.pillarId] || 0) + item.points;
       if (state.pracChecklist[item.id]) {
         pracScore += item.points;
-        pillarEarned[item.pillarId] += item.points;
+        pillarEarned[item.pillarId] = (pillarEarned[item.pillarId] || 0) + item.points;
       }
     });
 
@@ -158,6 +173,9 @@
     var overallPass = gateTotalPass && gatePracPass && gateCritPass;
 
     return {
+      mcqMax: mcqMax,
+      mcqTotalCount: mcqTotalCount,
+      mcqCorrectCount: mcqCorrectCount,
       mcqScore: mcqScore,
       mcqAnswered: mcqAnswered,
       case1Score: case1Score,
@@ -185,9 +203,12 @@
       return state.completedChapters[k];
     }).length;
 
+    var tabMcqTitle = document.querySelector("#tab-mcq > span:first-child");
+    if (tabMcqTitle) tabMcqTitle.textContent = "2. 選択式" + s.mcqTotalCount + "問";
+
     document.getElementById("nav-sub-curr").textContent = "読了 " + doneChapters + "/6回";
     document.getElementById("nav-sub-mcq").textContent =
-      (state.mcqGraded ? s.mcqScore : "未採点") + " / 40点";
+      (state.mcqGraded ? s.mcqScore : "未採点") + " / " + s.mcqMax + "点";
     document.getElementById("nav-sub-prac").textContent =
       s.caseTotal + s.pracScore + " / 60点";
     document.getElementById("nav-sub-total").textContent = s.totalScore + " / 100点";
@@ -616,7 +637,9 @@
           '">第' +
           (ch.num + 1) +
           "回へ進む →</button>"
-        : '<button type="button" class="btn btn-primary" id="btn-go-mcq-from-curr">選択式10問に挑戦する →</button>') +
+        : '<button type="button" class="btn btn-primary" id="btn-go-mcq-from-curr">選択式' +
+          window.AMD_PRO.exam.mcq.length +
+          "問に挑戦する →</button>") +
       "</div>";
 
     document.getElementById("chapter-detail-card").innerHTML = detailHtml;
@@ -692,22 +715,32 @@
   }
 
   /* ------------------------------------------------------------------------
-     VIEW 2: Multiple-Choice Quiz Renderer (10 Questions, 40 Points)
+     VIEW 2: Multiple-Choice Quiz Renderer (Dynamic N Questions -> 40 Points)
      ------------------------------------------------------------------------ */
   function renderMcq() {
     var questions = window.AMD_PRO.exam.mcq;
     var s = computeScores();
+    var passMcqGoal = Math.round(s.mcqMax * 0.75);
+
+    var mcqHeading = document.querySelector("#view-mcq .quiz-toolbar .section-title");
+    if (mcqHeading) {
+      mcqHeading.textContent =
+        "知識・判断問題（選択式 全" + questions.length + "問 ／ " + s.mcqMax + "点満点換算）";
+    }
 
     // Mode toggle buttons
     document.querySelectorAll("[data-mcq-mode]").forEach(function (btn) {
-      btn.classList.toggle("active", btn.getAttribute("data-mcq-mode") === state.mcqMode);
+      var mode = btn.getAttribute("data-mcq-mode");
+      if (mode === "list") btn.textContent = "全" + questions.length + "問一覧";
+      btn.classList.toggle("active", mode === state.mcqMode);
     });
 
     // Result Banner
     var bannerEl = document.getElementById("mcq-result-banner");
     if (state.mcqGraded) {
-      var correctCount = s.mcqScore / 4;
-      var isGood = s.mcqScore >= 30;
+      var correctCount = s.mcqCorrectCount;
+      var accuracyPct = Math.round((correctCount / questions.length) * 100);
+      var isGood = s.mcqScore >= passMcqGoal;
       bannerEl.style.display = "block";
       bannerEl.innerHTML =
         '<div class="callout-alert ' +
@@ -715,15 +748,23 @@
         '">' +
         "<strong>採点結果：" +
         s.mcqScore +
-        " / 40 点（正解 " +
+        " / " +
+        s.mcqMax +
+        " 点（正解 " +
         correctCount +
-        " / 10 問・正答率 " +
-        correctCount * 10 +
+        " / " +
+        questions.length +
+        " 問・正答率 " +
+        accuracyPct +
         "%）</strong><br>" +
         (isGood
-          ? "選択式パートの合格目安（75%＝30点以上）をクリアしています！各選択肢の誤答理由も確認し、ケース＆実技パートへ進みましょう。"
-          : "合格目安（30点以上）まであと " +
-            (30 - s.mcqScore) +
+          ? "選択式パートの合格目安（75%＝" +
+            passMcqGoal +
+            "点以上）をクリアしています！各選択肢の誤答理由も確認し、ケース＆実技パートへ進みましょう。"
+          : "合格目安（" +
+            passMcqGoal +
+            "点以上）まであと " +
+            (passMcqGoal - s.mcqScore) +
             " 点です。下の解説で「なぜ誤答選択肢では実務トラブルを防げないのか」を復習しましょう。") +
         "</div>";
     } else {
@@ -786,8 +827,8 @@
     if (state.mcqGraded) {
       var ok = picked === q.correct;
       statusBadge = ok
-        ? '<span class="badge badge-done">正解 +4点</span>'
-        : '<span class="badge badge-danger">不正解 0点（正解: ' + q.correct + "）</span>";
+        ? '<span class="badge badge-done">正解 ✓</span>'
+        : '<span class="badge badge-danger">不正解（正解: ' + q.correct + "）</span>";
     }
 
     var choicesHtml = q.choices
@@ -876,7 +917,9 @@
             '">次の問題 (Q' +
             (nextIdx + 1) +
             ") →</button>"
-          : '<button type="button" class="btn btn-success" id="btn-grade-mcq-bottom">全10問を採点する ✓</button>') +
+          : '<button type="button" class="btn btn-success" id="btn-grade-mcq-bottom">全' +
+            totalCount +
+            "問を採点する ✓</button>") +
         "</div>";
     }
 
@@ -892,7 +935,9 @@
       "</span>" +
       '<div style="display:flex; gap:0.4rem; align-items:center;">' +
       statusBadge +
-      '<span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">配点 4点</span>' +
+      '<span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">均等配点（全' +
+      totalCount +
+      "問＝40点）</span>" +
       "</div>" +
       "</div>" +
       '<h3 class="q-title">問' +
@@ -1330,7 +1375,9 @@
       verdictBanner =
         '<div class="callout-alert info">' +
         "<strong>【判定保留：まだ採点・自己評価が行われていません】</strong><br>" +
-        "「2. 選択式10問」での採点ボタン押下、および「3. ケース＆実技」でのルーブリック評価を行うと、ここに100点満点の合否判定と弱点分析が表示されます。" +
+        "「2. 選択式" +
+        s.mcqTotalCount +
+        "問」での採点ボタン押下、および「3. ケース＆実技」でのルーブリック評価を行うと、ここに100点満点の合否判定と弱点分析が表示されます。" +
         "</div>";
     } else if (s.overallPass) {
       verdictBanner =
@@ -1346,7 +1393,8 @@
         reasons.push("総合得点が基準75点に " + (75 - s.totalScore) + "点 不足");
       if (!s.gatePracPass)
         reasons.push("実技得点が足切り基準18点に " + (18 - s.pracScore) + "点 不足");
-      if (!state.mcqGraded) reasons.push("選択式10問がまだ採点ボタン未押下");
+      if (!state.mcqGraded)
+        reasons.push("選択式" + s.mcqTotalCount + "問がまだ採点ボタン未押下");
       verdictBanner =
         '<div class="callout-alert fail">' +
         "<strong>【最終判定：合格基準未達】（" +
@@ -1358,16 +1406,16 @@
 
     var pillarMeta = [
       { id: "p1", name: "柱1：目的設計 (Goal & Spec Design)", review: "第1回（SPEC固定・Non-Goals・報酬ハッキング対策）" },
-      { id: "p2", name: "柱2：コンテキスト共有と並列協業", review: "第2回・第4回（三層分離・Dead Ends・Worktree分離）" },
-      { id: "p3", name: "柱3：開発計画とDAGタスク分解", review: "第3回・第4回（調査/実装分離・契約先行T1・ダイヤモンドDAG）" },
-      { id: "p4", name: "柱4：自律ループ開発とガードレール", review: "第5回・第6回（Generator/Verifier分離・サーキットブレーカー）" }
+      { id: "p2", name: "柱2：コンテキスト共有と並列協業", review: "第2回・第4回（三層分離・ARCHITECTURE・Dead Ends・Worktree分離）" },
+      { id: "p3", name: "柱3：開発計画とDAGタスク分解", review: "第3回・第4回（調査/実装分離・契約凍結・ダイヤモンドDAG・BLOCKED隔離）" },
+      { id: "p4", name: "柱4：自律ループ開発とガードレール", review: "第5回・第6回（独立Verifier・同語反復モック防止・サーキットブレーカー）" }
     ];
 
     var weakRecommendations = [];
     var metersHtml = pillarMeta
       .map(function (pm) {
-        var earned = s.pillarEarned[pm.id];
-        var max = s.pillarMax[pm.id];
+        var earned = s.pillarEarned[pm.id] || 0;
+        var max = s.pillarMax[pm.id] || 1;
         var pct = Math.round((earned / max) * 100);
         if (pct < 75) {
           weakRecommendations.push(
@@ -1388,9 +1436,9 @@
           escapeHtml(pm.name) +
           "</span>" +
           "<span>" +
-          earned +
+          formatPts(earned) +
           " / " +
-          max +
+          formatPts(max) +
           " 点 (" +
           pct +
           "%)</span>" +
@@ -1518,7 +1566,9 @@
           "<strong>🌟 全4本柱すべてで75%以上の習熟度を達成しています！</strong></div>") +
       '<div class="no-print" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1rem;">' +
       '<button type="button" class="btn btn-secondary" data-jump-view="curriculum">カリキュラムを復習する</button>' +
-      '<button type="button" class="btn btn-secondary" data-jump-view="mcq">選択式10問を見直す</button>' +
+      '<button type="button" class="btn btn-secondary" data-jump-view="mcq">選択式' +
+      s.mcqTotalCount +
+      "問を見直す</button>" +
       '<button type="button" class="btn btn-secondary" data-jump-view="practical">ケース＆実技を見直す</button>' +
       "</div>" +
       "</div>";

@@ -12,7 +12,7 @@ window.AMD_PRO.curriculum = {
     title: "AMD-Pro：自律型マルチエージェント開発 実践講座＆模擬検定",
     targetAudience: "日常的にAIコーディングツールを利用しているエンジニア／テックリード／EM",
     level: "中級〜上級（複数セッション・並列エージェント・自律ループを実務設計できる水準）",
-    volume: "全6回実践テキスト ＋ 100点満点認定試験（選択10問・ケース記述2問・実技設計1問）"
+    volume: "全6回実践テキスト ＋ 100点満点認定試験（選択15問・ケース記述2問・実技設計1問）"
   },
 
   pillars: [
@@ -27,21 +27,21 @@ window.AMD_PRO.curriculum = {
       id: "p2",
       badgeClass: "badge-p2",
       title: "2. コンテキスト共有と協業",
-      weight: "27%",
+      weight: "26%",
       summary: "リポジトリSSOT化、静的(AGENTS.md)/動的(ARCHITECTURE・ADR)/引き継ぎ(HANDOFF.md)の三層分離、Worktreeと契約先行並列化。"
     },
     {
       id: "p3",
       badgeClass: "badge-p3",
       title: "3. 開発計画とタスク分解",
-      weight: "25%",
+      weight: "28%",
       summary: "調査(Read-Only)と実装(Read-Write)のセッション分離、1セッション完結のアトミック粒度、直列/並列を切り分けるDAG設計。"
     },
     {
       id: "p4",
       badgeClass: "badge-p4",
       title: "4. 自律ループとガードレール",
-      weight: "27%",
+      weight: "26%",
       summary: "フレッシュコンテキスト反復、Generator/Verifier独立レビュー分離、ピンポン検知＆サーキットブレーカー停止条件と人間エスカレーション。"
     }
   ],
